@@ -72,9 +72,53 @@ service cloud.firestore {
     //   - categories/{categoryId}
     //   - products/{productId}
     //   - stockHistory/{historyId}
-    //   - sales/{saleId}
-    //   - customers/{customerId}
     //   - duePayments/{paymentId}
+    //
+    // Subcollection: shops/{shopId}/sales
+    // Document ID: {saleId}
+    // Fields:
+    //   - id: string (required, matches {saleId}, 1..128 chars, immutable)
+    //   - shopId: string (required, matches {shopId}, 1..128 chars, immutable)
+    //   - invoiceNumber: string (required, 1..64 chars)
+    //   - saleDate: string (required, calendar date YYYY-MM-DD or ISO 8601 datetime)
+    //   - customerId: string (optional, 0..128 chars; required 1..128 chars when dueAmount > 0)
+    //   - customerName: string (optional, 0..120 chars)
+    //   - isWalkIn: bool (optional)
+    //   - items: list<map> (required, 1..200 SaleItem objects; productId, productName,
+    //     quantity, costPriceAtSale, sellingPriceAtSale, subtotal required; unit,
+    //     costPrice, unitPrice, discount optional)
+    //   - totalRevenue: number (required, 0..1e12)
+    //   - totalCost: number (required, 0..1e12)
+    //   - netProfit: number (required, -1e12..1e12)
+    //   - paidAmount: number (required, 0..1e12)
+    //   - dueAmount: number (required, 0..1e12)
+    //   - paymentMethod: string (required, 'cash' | 'card' | 'mobile_banking' | 'bank_transfer' | 'credit')
+    //   - paymentStatus: string (required, 'paid' | 'partial' | 'due')
+    //   - notes: string (optional, 0..1000 chars)
+    //   - createdBy: string (required, 1..128 chars, immutable)
+    //   - createdByName: string (optional, 0..100 chars)
+    //   - updatedBy: string (optional, 0..128 chars)
+    //   - subtotalAmount, discountAmount, taxAmount, totalAmount: number (optional legacy, 0..1e12)
+    //   - createdAt: string (required, ISO 8601 datetime, immutable)
+    //   - updatedAt: string (required, ISO 8601 datetime)
+    //
+    // Subcollection: shops/{shopId}/customers
+    // Document ID: {customerId}
+    // Fields:
+    //   - id: string (required, matches {customerId}, 1..128 chars, immutable)
+    //   - shopId: string (required, matches {shopId}, 1..128 chars, immutable)
+    //   - name: string (required, 1..120 chars)
+    //   - phone: string (optional, 0..30 chars)
+    //   - email: string (optional, valid email <= 254 chars or empty string)
+    //   - address: string (optional, 0..300 chars)
+    //   - totalPurchased: number (required, 0..1e12)
+    //   - currentDue: number (required, 0..1e12)
+    //   - totalPaid: number (optional, 0..1e12)
+    //   - totalPurchases: number (optional legacy, 0..1e12)
+    //   - totalDue: number (optional legacy, 0..1e12)
+    //   - notes: string (optional, 0..1000 chars)
+    //   - createdAt: string (required, ISO 8601 datetime, immutable)
+    //   - updatedAt: string (required, ISO 8601 datetime)
     //
     // ===============================================================
 
@@ -433,36 +477,40 @@ service cloud.firestore {
     function isValidSaleItem(item) {
       return item is map &&
              item.keys().hasAll([
-               'productId', 'productName', 'unit', 'quantity',
-               'unitPrice', 'costPrice', 'subtotal'
+               'productId', 'productName', 'quantity',
+               'costPriceAtSale', 'sellingPriceAtSale', 'subtotal'
              ]) &&
              item.keys().hasOnly([
                'productId', 'productName', 'unit', 'quantity',
-               'unitPrice', 'costPrice', 'discount', 'subtotal'
+               'costPriceAtSale', 'sellingPriceAtSale',
+               'costPrice', 'unitPrice', 'discount', 'subtotal'
              ]) &&
              validStringValue(item.productId, 1, 128) &&
              validStringValue(item.productName, 1, 200) &&
-             validStringValue(item.unit, 0, 30) &&
+             (!('unit' in item) || validStringValue(item.unit, 0, 30)) &&
              isValidNumberRange(item.quantity, 0.0001, 1000000000) &&
-             isValidNumberRange(item.unitPrice, 0, 1000000000) &&
-             isValidNumberRange(item.costPrice, 0, 1000000000) &&
+             isValidNumberRange(item.costPriceAtSale, 0, 1000000000) &&
+             isValidNumberRange(item.sellingPriceAtSale, 0, 1000000000) &&
+             (!('costPrice' in item) || isValidNumberRange(item.costPrice, 0, 1000000000)) &&
+             (!('unitPrice' in item) || isValidNumberRange(item.unitPrice, 0, 1000000000)) &&
              (!('discount' in item) || isValidNumberRange(item.discount, 0, 1000000000)) &&
              isValidNumberRange(item.subtotal, 0, 1000000000000);
     }
 
     function isValidSale(data, shopId, saleId) {
       return hasRequiredFields([
-               'id', 'shopId', 'invoiceNumber', 'items',
-               'subtotalAmount', 'discountAmount', 'taxAmount',
-               'totalAmount', 'paidAmount', 'dueAmount',
-               'paymentMethod', 'paymentStatus', 'createdBy',
-               'createdAt', 'updatedAt'
+               'id', 'shopId', 'invoiceNumber', 'saleDate', 'items',
+               'totalRevenue', 'totalCost', 'netProfit',
+               'paidAmount', 'dueAmount', 'paymentMethod', 'paymentStatus',
+               'createdBy', 'createdAt', 'updatedAt'
              ]) &&
              hasOnlyAllowedFields([
-               'id', 'shopId', 'invoiceNumber', 'customerId', 'customerName',
-               'items', 'subtotalAmount', 'discountAmount', 'taxAmount',
-               'totalAmount', 'paidAmount', 'dueAmount',
-               'paymentMethod', 'paymentStatus', 'notes', 'createdBy',
+               'id', 'shopId', 'invoiceNumber', 'saleDate',
+               'customerId', 'customerName', 'isWalkIn', 'items',
+               'totalRevenue', 'totalCost', 'netProfit',
+               'paidAmount', 'dueAmount', 'paymentMethod', 'paymentStatus',
+               'notes', 'createdBy', 'createdByName', 'updatedBy',
+               'subtotalAmount', 'discountAmount', 'taxAmount', 'totalAmount',
                'createdAt', 'updatedAt'
              ]) &&
              data.id == saleId &&
@@ -470,34 +518,44 @@ service cloud.firestore {
              validStringValue(data.id, 1, 128) &&
              validStringValue(data.shopId, 1, 128) &&
              validStringValue(data.invoiceNumber, 1, 64) &&
+             isValidCalendarDate(data.saleDate) &&
              isValidOptionalString(data, 'customerId', 0, 128) &&
              isValidOptionalString(data, 'customerName', 0, 120) &&
+             (!('isWalkIn' in data) || data.isWalkIn is bool) &&
              data.items is list &&
              data.items.size() >= 1 &&
              data.items.size() <= 200 &&
              isValidSaleItem(data.items[0]) &&
-             isValidNumberRange(data.subtotalAmount, 0, 1000000000000) &&
-             isValidNumberRange(data.discountAmount, 0, 1000000000000) &&
-             isValidNumberRange(data.taxAmount, 0, 1000000000000) &&
-             isValidNumberRange(data.totalAmount, 0, 1000000000000) &&
+             isValidNumberRange(data.totalRevenue, 0, 1000000000000) &&
+             isValidNumberRange(data.totalCost, 0, 1000000000000) &&
+             isValidNumberRange(data.netProfit, -1000000000000, 1000000000000) &&
              isValidNumberRange(data.paidAmount, 0, 1000000000000) &&
              isValidNumberRange(data.dueAmount, 0, 1000000000000) &&
+             (data.dueAmount == 0 ||
+              ('customerId' in data && validStringValue(data.customerId, 1, 128))) &&
              data.paymentMethod in ['cash', 'card', 'mobile_banking', 'bank_transfer', 'credit'] &&
              data.paymentStatus in ['paid', 'partial', 'due'] &&
              isValidOptionalString(data, 'notes', 0, 1000) &&
              validStringValue(data.createdBy, 1, 128) &&
+             isValidOptionalString(data, 'createdByName', 0, 100) &&
+             isValidOptionalString(data, 'updatedBy', 0, 128) &&
+             (!('subtotalAmount' in data) || isValidNumberRange(data.subtotalAmount, 0, 1000000000000)) &&
+             (!('discountAmount' in data) || isValidNumberRange(data.discountAmount, 0, 1000000000000)) &&
+             (!('taxAmount' in data) || isValidNumberRange(data.taxAmount, 0, 1000000000000)) &&
+             (!('totalAmount' in data) || isValidNumberRange(data.totalAmount, 0, 1000000000000)) &&
              isValidDateString(data.createdAt) &&
              isValidDateString(data.updatedAt);
     }
 
     function isValidCustomer(data, shopId, customerId) {
       return hasRequiredFields([
-               'id', 'shopId', 'name', 'totalPurchases',
-               'totalPaid', 'totalDue', 'createdAt', 'updatedAt'
+               'id', 'shopId', 'name', 'totalPurchased',
+               'currentDue', 'createdAt', 'updatedAt'
              ]) &&
              hasOnlyAllowedFields([
                'id', 'shopId', 'name', 'phone', 'email', 'address',
-               'totalPurchases', 'totalPaid', 'totalDue', 'notes',
+               'totalPurchased', 'currentDue', 'totalPaid',
+               'totalPurchases', 'totalDue', 'notes',
                'createdAt', 'updatedAt'
              ]) &&
              data.id == customerId &&
@@ -508,9 +566,11 @@ service cloud.firestore {
              isValidOptionalString(data, 'phone', 0, 30) &&
              isValidOptionalEmail(data, 'email') &&
              isValidOptionalString(data, 'address', 0, 300) &&
-             isValidNumberRange(data.totalPurchases, 0, 1000000000000) &&
-             isValidNumberRange(data.totalPaid, 0, 1000000000000) &&
-             isValidNumberRange(data.totalDue, 0, 1000000000000) &&
+             isValidNumberRange(data.totalPurchased, 0, 1000000000000) &&
+             isValidNumberRange(data.currentDue, 0, 1000000000000) &&
+             (!('totalPaid' in data) || isValidNumberRange(data.totalPaid, 0, 1000000000000)) &&
+             (!('totalPurchases' in data) || isValidNumberRange(data.totalPurchases, 0, 1000000000000)) &&
+             (!('totalDue' in data) || isValidNumberRange(data.totalDue, 0, 1000000000000)) &&
              isValidOptionalString(data, 'notes', 0, 1000) &&
              isValidDateString(data.createdAt) &&
              isValidDateString(data.updatedAt);

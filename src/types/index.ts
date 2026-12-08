@@ -137,11 +137,10 @@ export interface StockHistory {
 export interface SaleItem {
   productId: string;
   productName: string;
-  unit: string;
+  unit?: string;
   quantity: number;
-  unitPrice: number;
-  costPrice: number;
-  discount?: number;
+  costPriceAtSale: number;
+  sellingPriceAtSale: number;
   subtotal: number;
 }
 
@@ -149,19 +148,22 @@ export interface Sale {
   id: string;
   shopId: string;
   invoiceNumber: string;
+  saleDate: string;
   customerId?: string;
-  customerName?: string;
+  customerName: string;
+  isWalkIn: boolean;
   items: SaleItem[];
-  subtotalAmount: number;
-  discountAmount: number;
-  taxAmount: number;
-  totalAmount: number;
+  totalRevenue: number;
+  totalCost: number;
+  netProfit: number;
   paidAmount: number;
   dueAmount: number;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   notes?: string;
   createdBy: string;
+  createdByName?: string;
+  updatedBy?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -173,9 +175,9 @@ export interface Customer {
   phone?: string;
   email?: string;
   address?: string;
-  totalPurchases: number;
-  totalPaid: number;
-  totalDue: number;
+  totalPurchased: number;
+  currentDue: number;
+  totalPaid?: number;
   notes?: string;
   createdAt: string;
   updatedAt: string;
