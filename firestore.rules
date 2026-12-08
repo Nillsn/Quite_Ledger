@@ -1,0 +1,933 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required, matches {uid}, 1..128 chars, immutable)
+    //   - email: string (required, valid email, <= 254 chars, immutable)
+    //   - displayName: string (optional, 0..100 chars)
+    //   - shopId: string (optional, active shop ID, 1..128 chars)
+    //   - role: string (optional, 'admin' | 'super_admin'; must match active shop member role)
+    //   - defaultShopId: string (optional, 1..128 chars)
+    //   - shopIds: list<string> (required, <= 20 items)
+    //   - createdAt: string (required, ISO 8601 datetime, immutable)
+    //   - updatedAt: string (required, ISO 8601 datetime)
+    //
+    // Collection: shops
+    // Document ID: {shopId}
+    // Fields:
+    //   - id: string (required, matches {shopId}, 1..128 chars, immutable)
+    //   - name: string (required, 1..120 chars)
+    //   - businessType: string (required, 'grocery' | 'pharmacy' | 'aquarium' | 'custom')
+    //   - customBusinessType: string (optional, 0..100 chars)
+    //   - logoBase64: string (optional, 0..120000 chars; data:image/* when non-empty)
+    //   - logoUrl: string (optional, http(s) URL <= 2048 chars or empty string)
+    //   - logoStorageType: string (required, 'base64' | 'storage')
+    //   - ownerId: string (required, original creator UID, 1..128 chars, immutable)
+    //   - currency: string (required, 1..10 chars)
+    //   - phone: string (optional, 0..30 chars)
+    //   - address: string (optional, 0..300 chars)
+    //   - createdAt: string (required, ISO 8601 datetime, immutable)
+    //   - updatedAt: string (required, ISO 8601 datetime)
+    //
+    // Subcollection: shops/{shopId}/members
+    // Document ID: {memberId} (matches uid)
+    // Fields:
+    //   - id: string (required, matches {memberId}, 1..128 chars, immutable)
+    //   - shopId: string (required, matches {shopId}, 1..128 chars, immutable)
+    //   - uid: string (required, matches {memberId}, 1..128 chars, immutable)
+    //   - email: string (required, valid email, <= 254 chars)
+    //   - displayName: string (optional, 0..100 chars)
+    //   - role: string (required on write, 'admin' | 'super_admin'; legacy 'owner' allowed to self-migrate)
+    //   - isOriginalOwner: bool (required)
+    //   - status: string (required, 'active' | 'invited' | 'disabled')
+    //   - inviteCode: string (optional, 4..64 chars, present when joined via invite)
+    //   - joinedAt: string (required, ISO 8601 datetime, immutable)
+    //   - updatedAt: string (required, ISO 8601 datetime)
+    //
+    // Collection: shopInvites
+    // Document ID: {code}
+    // Fields:
+    //   - code: string (required, matches {code}, 4..64 chars, immutable)
+    //   - shopId: string (required, 1..128 chars, immutable)
+    //   - shopName: string (required, 1..120 chars, immutable)
+    //   - createdBy: string (required, 1..128 chars, immutable)
+    //   - createdByEmail: string (required, valid email, <= 254 chars, immutable)
+    //   - role: string (required, 'admin', immutable)
+    //   - status: string (required, 'active' | 'used' | 'revoked')
+    //   - createdAt: string (required, ISO 8601 datetime, immutable)
+    //   - expiresAt: string (required, ISO 8601 datetime, immutable)
+    //   - usedBy: string (optional, 1..128 chars)
+    //   - usedByEmail: string (optional, valid email, <= 254 chars)
+    //   - usedAt: string (optional, ISO 8601 datetime)
+    //
+    // Operational Subcollections under shops/{shopId}:
+    //   - categories/{categoryId}
+    //   - products/{productId}
+    //   - stockHistory/{historyId}
+    //   - sales/{saleId}
+    //   - customers/{customerId}
+    //   - duePayments/{paymentId}
+    //
+    // ===============================================================
+
+    // Default deny: deny all reads and writes unless explicitly permitted below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringValue(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalEmail(data, field) {
+      return !(field in data) ||
+             (data[field] is string &&
+              (data[field] == "" || isValidEmail(data[field])));
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 2048 &&
+             (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() >= 19 &&
+             dateStr.size() <= 40 &&
+             dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isValidCalendarDate(dateStr) {
+      return dateStr is string &&
+             dateStr.size() >= 10 &&
+             dateStr.size() <= 40 &&
+             (dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$") ||
+              dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$"));
+    }
+
+    function isValidOptionalCalendarDate(data, field) {
+      return !(field in data) || isValidCalendarDate(data[field]);
+    }
+
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ===============================================================
+    // Document Path & Multi-Tenant Role Helpers
+    // ===============================================================
+
+    function shopPath(shopId) {
+      return /databases/$(database)/documents/shops/$(shopId);
+    }
+
+    function memberPath(shopId, uid) {
+      return /databases/$(database)/documents/shops/$(shopId)/members/$(uid);
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function invitePath(code) {
+      return /databases/$(database)/documents/shopInvites/$(code);
+    }
+
+    function hasActiveMemberRole(shopId, allowedRoles) {
+      return exists(memberPath(shopId, request.auth.uid)) &&
+             get(memberPath(shopId, request.auth.uid)).data.status == 'active' &&
+             get(memberPath(shopId, request.auth.uid)).data.role in allowedRoles;
+    }
+
+    function isActiveShopMember(shopId) {
+      return isAuthenticated() && hasActiveMemberRole(shopId, ['admin', 'super_admin']);
+    }
+
+    function isShopSuperAdmin(shopId) {
+      return isAuthenticated() && hasActiveMemberRole(shopId, ['super_admin']);
+    }
+
+    function hasSuperAdminOrOriginalOwnerRole(shopId) {
+      return exists(memberPath(shopId, request.auth.uid)) &&
+             get(memberPath(shopId, request.auth.uid)).data.status == 'active' &&
+             (get(memberPath(shopId, request.auth.uid)).data.role == 'super_admin' ||
+              (get(memberPath(shopId, request.auth.uid)).data.role == 'admin' &&
+               get(memberPath(shopId, request.auth.uid)).data.isOriginalOwner == true));
+    }
+
+    function isShopSuperAdminOrOriginalOwner(shopId) {
+      return isAuthenticated() && hasSuperAdminOrOriginalOwnerRole(shopId);
+    }
+
+    function hasActiveMemberAfter(shopId, uid) {
+      return existsAfter(memberPath(shopId, uid)) &&
+             getAfter(memberPath(shopId, uid)).data.status == 'active' &&
+             getAfter(memberPath(shopId, uid)).data.role in ['admin', 'super_admin'];
+    }
+
+    function hasUserShopRef(data) {
+      return ('shopId' in data && validStringValue(data.shopId, 1, 128)) ||
+             ('defaultShopId' in data && validStringValue(data.defaultShopId, 1, 128));
+    }
+
+    function getUserShopRef(data) {
+      return ('shopId' in data && validStringValue(data.shopId, 1, 128))
+        ? data.shopId
+        : data.defaultShopId;
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return hasRequiredFields(['uid', 'email', 'shopIds', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields([
+               'uid', 'email', 'displayName', 'shopId', 'role',
+               'defaultShopId', 'shopIds', 'createdAt', 'updatedAt'
+             ]) &&
+             data.uid == uid &&
+             validStringValue(data.uid, 1, 128) &&
+             isValidEmail(data.email) &&
+             isValidOptionalString(data, 'displayName', 0, 100) &&
+             (!('shopId' in data) || validStringValue(data.shopId, 1, 128)) &&
+             (!('role' in data) || data.role in ['admin', 'super_admin']) &&
+             (!('defaultShopId' in data) || validStringValue(data.defaultShopId, 1, 128)) &&
+             isValidList(data.shopIds, 20) &&
+             (data.shopIds.size() == 0 || validStringValue(data.shopIds[0], 1, 128)) &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidShop(data, shopId) {
+      return hasRequiredFields([
+               'id', 'name', 'businessType', 'logoStorageType',
+               'ownerId', 'currency', 'createdAt', 'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id', 'name', 'businessType', 'customBusinessType',
+               'logoBase64', 'logoUrl', 'logoStorageType',
+               'ownerId', 'currency', 'phone', 'address',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.id == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.name, 1, 120) &&
+             data.businessType in ['grocery', 'pharmacy', 'aquarium', 'custom'] &&
+             isValidOptionalString(data, 'customBusinessType', 0, 100) &&
+             (!('logoBase64' in data) ||
+              (data.logoBase64 is string &&
+               data.logoBase64.size() <= 120000 &&
+               (data.logoBase64 == "" || data.logoBase64.matches("^data:image/.*")))) &&
+             (!('logoUrl' in data) ||
+              (data.logoUrl is string &&
+               (data.logoUrl == "" || isValidUrl(data.logoUrl)))) &&
+             data.logoStorageType in ['base64', 'storage'] &&
+             validStringValue(data.ownerId, 1, 128) &&
+             validStringValue(data.currency, 1, 10) &&
+             isValidOptionalString(data, 'phone', 0, 30) &&
+             isValidOptionalString(data, 'address', 0, 300) &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidShopMember(data, shopId, memberId) {
+      return hasRequiredFields([
+               'id', 'shopId', 'uid', 'email', 'role',
+               'isOriginalOwner', 'status', 'joinedAt', 'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id', 'shopId', 'uid', 'email', 'displayName',
+               'role', 'isOriginalOwner', 'status', 'inviteCode',
+               'joinedAt', 'updatedAt'
+             ]) &&
+             data.id == memberId &&
+             data.uid == memberId &&
+             data.shopId == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.shopId, 1, 128) &&
+             isValidEmail(data.email) &&
+             isValidOptionalString(data, 'displayName', 0, 100) &&
+             data.role in ['admin', 'super_admin'] &&
+             data.isOriginalOwner is bool &&
+             data.status in ['active', 'invited', 'disabled'] &&
+             (!('inviteCode' in data) || validStringValue(data.inviteCode, 4, 64)) &&
+             isValidDateString(data.joinedAt) &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidShopInvite(data, code) {
+      return hasRequiredFields([
+               'code', 'shopId', 'shopName', 'createdBy',
+               'createdByEmail', 'role', 'status', 'createdAt', 'expiresAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'code', 'shopId', 'shopName', 'createdBy', 'createdByEmail',
+               'role', 'status', 'createdAt', 'expiresAt',
+               'usedBy', 'usedByEmail', 'usedAt'
+             ]) &&
+             data.code == code &&
+             validStringValue(data.code, 4, 64) &&
+             validStringValue(data.shopId, 1, 128) &&
+             validStringValue(data.shopName, 1, 120) &&
+             validStringValue(data.createdBy, 1, 128) &&
+             isValidEmail(data.createdByEmail) &&
+             data.role == 'admin' &&
+             data.status in ['active', 'used', 'revoked'] &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.expiresAt) &&
+             (!('usedBy' in data) || validStringValue(data.usedBy, 1, 128)) &&
+             (!('usedByEmail' in data) || isValidEmail(data.usedByEmail)) &&
+             (!('usedAt' in data) || isValidDateString(data.usedAt));
+    }
+
+    function isValidCategory(data, shopId, categoryId) {
+      return hasRequiredFields(['id', 'shopId', 'name', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields([
+               'id', 'shopId', 'name', 'description', 'color',
+               'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.id == categoryId &&
+             data.shopId == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.shopId, 1, 128) &&
+             validStringValue(data.name, 1, 100) &&
+             isValidOptionalString(data, 'description', 0, 500) &&
+             isValidOptionalString(data, 'color', 0, 30) &&
+             (!('sortOrder' in data) || isValidNumberRange(data.sortOrder, 0, 1000000)) &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidProduct(data, shopId, productId) {
+      return hasRequiredFields([
+               'id', 'shopId', 'categoryId', 'categoryName', 'name',
+               'costPrice', 'sellingPrice', 'quantity', 'lowStockThreshold',
+               'stockEntryDate', 'createdAt', 'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id', 'shopId', 'categoryId', 'categoryName', 'name',
+               'costPrice', 'sellingPrice', 'quantity', 'lowStockThreshold',
+               'expiryDate', 'stockEntryDate', 'unit', 'sku', 'barcode',
+               'notes', 'isActive', 'createdAt', 'updatedAt'
+             ]) &&
+             data.id == productId &&
+             data.shopId == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.shopId, 1, 128) &&
+             validStringValue(data.categoryId, 0, 128) &&
+             validStringValue(data.categoryName, 1, 100) &&
+             validStringValue(data.name, 1, 200) &&
+             isValidNumberRange(data.costPrice, 0, 1000000000) &&
+             isValidNumberRange(data.sellingPrice, 0, 1000000000) &&
+             isValidNumberRange(data.quantity, 0, 1000000000) &&
+             isValidNumberRange(data.lowStockThreshold, 0, 1000000000) &&
+             isValidOptionalCalendarDate(data, 'expiryDate') &&
+             isValidCalendarDate(data.stockEntryDate) &&
+             isValidOptionalString(data, 'unit', 0, 30) &&
+             isValidOptionalString(data, 'sku', 0, 64) &&
+             isValidOptionalString(data, 'barcode', 0, 64) &&
+             isValidOptionalString(data, 'notes', 0, 1000) &&
+             (!('isActive' in data) || data.isActive is bool) &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidStockHistory(data, shopId, historyId) {
+      return hasRequiredFields([
+               'id', 'shopId', 'productId', 'productName', 'type',
+               'quantityAdded', 'costPrice', 'totalCost', 'date', 'createdAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id', 'shopId', 'productId', 'productName', 'type',
+               'quantityAdded', 'costPrice', 'totalCost', 'date',
+               'previousQuantity', 'newQuantity', 'sellingPrice',
+               'expiryDate', 'referenceId', 'note', 'createdBy', 'createdAt'
+             ]) &&
+             data.id == historyId &&
+             data.shopId == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.shopId, 1, 128) &&
+             validStringValue(data.productId, 1, 128) &&
+             validStringValue(data.productName, 1, 200) &&
+             data.type in ['initial', 'restock', 'sale', 'adjustment', 'return', 'damage'] &&
+             isValidNumberRange(data.quantityAdded, -1000000000, 1000000000) &&
+             isValidNumberRange(data.costPrice, 0, 1000000000) &&
+             isValidNumberRange(data.totalCost, -1000000000000, 1000000000000) &&
+             isValidCalendarDate(data.date) &&
+             (!('previousQuantity' in data) || isValidNumberRange(data.previousQuantity, 0, 1000000000)) &&
+             (!('newQuantity' in data) || isValidNumberRange(data.newQuantity, 0, 1000000000)) &&
+             (!('sellingPrice' in data) || isValidNumberRange(data.sellingPrice, 0, 1000000000)) &&
+             isValidOptionalCalendarDate(data, 'expiryDate') &&
+             isValidOptionalString(data, 'referenceId', 0, 128) &&
+             isValidOptionalString(data, 'note', 0, 1000) &&
+             isValidOptionalString(data, 'createdBy', 1, 128) &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidSaleItem(item) {
+      return item is map &&
+             item.keys().hasAll([
+               'productId', 'productName', 'unit', 'quantity',
+               'unitPrice', 'costPrice', 'subtotal'
+             ]) &&
+             item.keys().hasOnly([
+               'productId', 'productName', 'unit', 'quantity',
+               'unitPrice', 'costPrice', 'discount', 'subtotal'
+             ]) &&
+             validStringValue(item.productId, 1, 128) &&
+             validStringValue(item.productName, 1, 200) &&
+             validStringValue(item.unit, 0, 30) &&
+             isValidNumberRange(item.quantity, 0.0001, 1000000000) &&
+             isValidNumberRange(item.unitPrice, 0, 1000000000) &&
+             isValidNumberRange(item.costPrice, 0, 1000000000) &&
+             (!('discount' in item) || isValidNumberRange(item.discount, 0, 1000000000)) &&
+             isValidNumberRange(item.subtotal, 0, 1000000000000);
+    }
+
+    function isValidSale(data, shopId, saleId) {
+      return hasRequiredFields([
+               'id', 'shopId', 'invoiceNumber', 'items',
+               'subtotalAmount', 'discountAmount', 'taxAmount',
+               'totalAmount', 'paidAmount', 'dueAmount',
+               'paymentMethod', 'paymentStatus', 'createdBy',
+               'createdAt', 'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id', 'shopId', 'invoiceNumber', 'customerId', 'customerName',
+               'items', 'subtotalAmount', 'discountAmount', 'taxAmount',
+               'totalAmount', 'paidAmount', 'dueAmount',
+               'paymentMethod', 'paymentStatus', 'notes', 'createdBy',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.id == saleId &&
+             data.shopId == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.shopId, 1, 128) &&
+             validStringValue(data.invoiceNumber, 1, 64) &&
+             isValidOptionalString(data, 'customerId', 0, 128) &&
+             isValidOptionalString(data, 'customerName', 0, 120) &&
+             data.items is list &&
+             data.items.size() >= 1 &&
+             data.items.size() <= 200 &&
+             isValidSaleItem(data.items[0]) &&
+             isValidNumberRange(data.subtotalAmount, 0, 1000000000000) &&
+             isValidNumberRange(data.discountAmount, 0, 1000000000000) &&
+             isValidNumberRange(data.taxAmount, 0, 1000000000000) &&
+             isValidNumberRange(data.totalAmount, 0, 1000000000000) &&
+             isValidNumberRange(data.paidAmount, 0, 1000000000000) &&
+             isValidNumberRange(data.dueAmount, 0, 1000000000000) &&
+             data.paymentMethod in ['cash', 'card', 'mobile_banking', 'bank_transfer', 'credit'] &&
+             data.paymentStatus in ['paid', 'partial', 'due'] &&
+             isValidOptionalString(data, 'notes', 0, 1000) &&
+             validStringValue(data.createdBy, 1, 128) &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidCustomer(data, shopId, customerId) {
+      return hasRequiredFields([
+               'id', 'shopId', 'name', 'totalPurchases',
+               'totalPaid', 'totalDue', 'createdAt', 'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id', 'shopId', 'name', 'phone', 'email', 'address',
+               'totalPurchases', 'totalPaid', 'totalDue', 'notes',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.id == customerId &&
+             data.shopId == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.shopId, 1, 128) &&
+             validStringValue(data.name, 1, 120) &&
+             isValidOptionalString(data, 'phone', 0, 30) &&
+             isValidOptionalEmail(data, 'email') &&
+             isValidOptionalString(data, 'address', 0, 300) &&
+             isValidNumberRange(data.totalPurchases, 0, 1000000000000) &&
+             isValidNumberRange(data.totalPaid, 0, 1000000000000) &&
+             isValidNumberRange(data.totalDue, 0, 1000000000000) &&
+             isValidOptionalString(data, 'notes', 0, 1000) &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidDuePayment(data, shopId, paymentId) {
+      return hasRequiredFields([
+               'id', 'shopId', 'customerId', 'amount', 'paymentMethod',
+               'previousDue', 'remainingDue', 'receivedBy', 'paidAt', 'createdAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id', 'shopId', 'customerId', 'customerName', 'saleId',
+               'amount', 'paymentMethod', 'previousDue', 'remainingDue',
+               'note', 'receivedBy', 'paidAt', 'createdAt'
+             ]) &&
+             data.id == paymentId &&
+             data.shopId == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.shopId, 1, 128) &&
+             validStringValue(data.customerId, 1, 128) &&
+             isValidOptionalString(data, 'customerName', 0, 120) &&
+             isValidOptionalString(data, 'saleId', 0, 128) &&
+             isValidNumberRange(data.amount, 0.0001, 1000000000000) &&
+             data.paymentMethod in ['cash', 'card', 'mobile_banking', 'bank_transfer'] &&
+             isValidNumberRange(data.previousDue, 0, 1000000000000) &&
+             isValidNumberRange(data.remainingDue, 0, 1000000000000) &&
+             isValidOptionalString(data, 'note', 0, 1000) &&
+             validStringValue(data.receivedBy, 1, 128) &&
+             isValidDateString(data.paidAt) &&
+             isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // User Workflow & Cross-Document Transaction Helpers
+    // ===============================================================
+
+    function canSelfCreateUser(uid) {
+      return isOwner(uid) &&
+             (
+               // Initial onboarding profile without shop membership yet
+               (!('shopId' in request.resource.data) &&
+                !('role' in request.resource.data) &&
+                !('defaultShopId' in request.resource.data) &&
+                request.resource.data.shopIds.size() == 0) ||
+               // Created alongside initial shop creation or invite redemption
+               ('shopId' in request.resource.data &&
+                hasActiveMemberAfter(request.resource.data.shopId, uid) &&
+                (!('role' in request.resource.data) ||
+                 request.resource.data.role == getAfter(memberPath(request.resource.data.shopId, uid)).data.role) &&
+                (!('defaultShopId' in request.resource.data) ||
+                 hasActiveMemberAfter(request.resource.data.defaultShopId, uid)) &&
+                (request.resource.data.shopIds.size() == 0 ||
+                 (request.resource.data.shopIds.size() == 1 &&
+                  request.resource.data.shopIds[0] == request.resource.data.shopId)))
+             );
+    }
+
+    function canCreateFlowAUser(uid) {
+      return isAuthenticated() &&
+             request.auth.uid != uid &&
+             'shopId' in request.resource.data &&
+             'role' in request.resource.data &&
+             request.resource.data.role == 'admin' &&
+             (!('defaultShopId' in request.resource.data) ||
+              request.resource.data.defaultShopId == request.resource.data.shopId) &&
+             request.resource.data.shopIds.size() == 1 &&
+             request.resource.data.shopIds[0] == request.resource.data.shopId &&
+             isShopSuperAdminOrOriginalOwner(request.resource.data.shopId) &&
+             !exists(memberPath(request.resource.data.shopId, uid)) &&
+             existsAfter(memberPath(request.resource.data.shopId, uid)) &&
+             getAfter(memberPath(request.resource.data.shopId, uid)).data.uid == uid &&
+             getAfter(memberPath(request.resource.data.shopId, uid)).data.shopId == request.resource.data.shopId &&
+             getAfter(memberPath(request.resource.data.shopId, uid)).data.role == 'admin' &&
+             getAfter(memberPath(request.resource.data.shopId, uid)).data.isOriginalOwner == false &&
+             getAfter(memberPath(request.resource.data.shopId, uid)).data.status == 'active';
+    }
+
+    function validSelfShopIdsUpdate(uid) {
+      return request.resource.data.shopIds == resource.data.shopIds ||
+             resource.data.shopIds.hasAll(request.resource.data.shopIds) ||
+             (request.resource.data.shopIds.hasAll(resource.data.shopIds) &&
+              request.resource.data.shopIds.size() == resource.data.shopIds.size() + 1 &&
+              (('shopId' in request.resource.data &&
+                request.resource.data.shopId in request.resource.data.shopIds) ||
+               ('defaultShopId' in request.resource.data &&
+                request.resource.data.defaultShopId in request.resource.data.shopIds)));
+    }
+
+    function canSelfUpdateUser(uid) {
+      return isOwner(uid) &&
+             areImmutableFieldsUnchanged(['uid', 'createdAt', 'email']) &&
+             validSelfShopIdsUpdate(uid) &&
+             // Role/shopId must strictly match active membership in shops/{shopId}/members/{uid}
+             (
+               ('shopId' in request.resource.data &&
+                hasActiveMemberAfter(request.resource.data.shopId, uid) &&
+                (!('role' in request.resource.data) ||
+                 request.resource.data.role == getAfter(memberPath(request.resource.data.shopId, uid)).data.role)) ||
+               (!('shopId' in request.resource.data) &&
+                !('role' in request.resource.data))
+             ) &&
+             (
+               !('defaultShopId' in request.resource.data) ||
+               (('defaultShopId' in resource.data &&
+                 request.resource.data.defaultShopId == resource.data.defaultShopId) ||
+                hasActiveMemberAfter(request.resource.data.defaultShopId, uid))
+             );
+    }
+
+    function isOriginalOwnerUserPromoted(uid) {
+      return isAuthenticated() &&
+             hasUserShopRef(resource.data) &&
+             isOriginalOwnerUserPromotedInShop(uid, getUserShopRef(resource.data));
+    }
+
+    function isOriginalOwnerUserPromotedInShop(uid, targetShopId) {
+      return (!('role' in resource.data) || resource.data.role == 'admin') &&
+             request.resource.data.role == 'super_admin' &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'updatedAt']) &&
+             existsAfter(memberPath(targetShopId, uid)) &&
+             getAfter(memberPath(targetShopId, uid)).data.isOriginalOwner == true &&
+             getAfter(memberPath(targetShopId, uid)).data.role == 'super_admin' &&
+             getAfter(memberPath(targetShopId, uid)).data.status == 'active' &&
+             (
+               request.auth.uid == uid ||
+               (!exists(memberPath(targetShopId, request.auth.uid)) &&
+                existsAfter(memberPath(targetShopId, request.auth.uid)) &&
+                getAfter(memberPath(targetShopId, request.auth.uid)).data.role == 'admin' &&
+                getAfter(memberPath(targetShopId, request.auth.uid)).data.status == 'active' &&
+                'inviteCode' in getAfter(memberPath(targetShopId, request.auth.uid)).data)
+             );
+    }
+
+    function isAdminUserClearedOnRemoval(uid) {
+      return isAuthenticated() &&
+             request.auth.uid != uid &&
+             hasUserShopRef(resource.data) &&
+             isAdminUserClearedInShop(uid, getUserShopRef(resource.data));
+    }
+
+    function isAdminUserClearedInShop(uid, targetShopId) {
+      return isShopSuperAdmin(targetShopId) &&
+             exists(memberPath(targetShopId, uid)) &&
+             !existsAfter(memberPath(targetShopId, uid)) &&
+             !('shopId' in request.resource.data) &&
+             !('defaultShopId' in request.resource.data) &&
+             !('role' in request.resource.data) &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+               'shopId', 'defaultShopId', 'role', 'shopIds', 'updatedAt'
+             ]) &&
+             resource.data.shopIds.hasAll(request.resource.data.shopIds) &&
+             !(targetShopId in request.resource.data.shopIds);
+    }
+
+    // ===============================================================
+    // Shop Member Workflow Helpers
+    // ===============================================================
+
+    function canCreateInitialOwnerMember(shopId, memberId) {
+      return isOwner(memberId) &&
+             request.resource.data.role == 'admin' &&
+             request.resource.data.isOriginalOwner == true &&
+             request.resource.data.status == 'active' &&
+             !('inviteCode' in request.resource.data) &&
+             existsAfter(shopPath(shopId)) &&
+             getAfter(shopPath(shopId)).data.id == shopId &&
+             getAfter(shopPath(shopId)).data.ownerId == request.auth.uid;
+    }
+
+    function canCreateFlowAMember(shopId, memberId) {
+      return isShopSuperAdminOrOriginalOwner(shopId) &&
+             memberId != request.auth.uid &&
+             request.resource.data.role == 'admin' &&
+             request.resource.data.isOriginalOwner == false &&
+             request.resource.data.status == 'active' &&
+             existsAfter(userPath(memberId)) &&
+             getAfter(userPath(memberId)).data.uid == memberId &&
+             getAfter(userPath(memberId)).data.shopId == shopId &&
+             getAfter(userPath(memberId)).data.role == 'admin';
+    }
+
+    function canCreateFlowBMember(shopId, memberId) {
+      return isOwner(memberId) &&
+             request.resource.data.role == 'admin' &&
+             request.resource.data.isOriginalOwner == false &&
+             request.resource.data.status == 'active' &&
+             'inviteCode' in request.resource.data &&
+             canRedeemInviteForMember(shopId, request.resource.data.inviteCode);
+    }
+
+    function canRedeemInviteForMember(shopId, code) {
+      return exists(invitePath(code)) &&
+             get(invitePath(code)).data.status == 'active' &&
+             get(invitePath(code)).data.shopId == shopId &&
+             get(invitePath(code)).data.role == 'admin' &&
+             existsAfter(invitePath(code)) &&
+             getAfter(invitePath(code)).data.status == 'used' &&
+             getAfter(invitePath(code)).data.usedBy == request.auth.uid;
+    }
+
+    function canAutoPromoteOriginalOwnerMember(shopId, memberId) {
+      return resource.data.isOriginalOwner == true &&
+             resource.data.role == 'admin' &&
+             resource.data.status == 'active' &&
+             request.resource.data.role == 'super_admin' &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'updatedAt']) &&
+             (
+               isOwner(memberId) ||
+               (!exists(memberPath(shopId, request.auth.uid)) &&
+                existsAfter(memberPath(shopId, request.auth.uid)) &&
+                getAfter(memberPath(shopId, request.auth.uid)).data.role == 'admin' &&
+                getAfter(memberPath(shopId, request.auth.uid)).data.status == 'active' &&
+                'inviteCode' in getAfter(memberPath(shopId, request.auth.uid)).data)
+             );
+    }
+
+    function canLegacyOwnerSelfMigrate(shopId, memberId) {
+      return isOwner(memberId) &&
+             resource.data.role == 'owner' &&
+             exists(shopPath(shopId)) &&
+             get(shopPath(shopId)).data.ownerId == request.auth.uid &&
+             request.resource.data.role in ['admin', 'super_admin'] &&
+             request.resource.data.isOriginalOwner == true &&
+             request.resource.data.status == 'active' &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+               'role', 'isOriginalOwner', 'updatedAt'
+             ]);
+    }
+
+    function canSuperAdminUpdateMember(shopId, memberId) {
+      return isShopSuperAdmin(shopId) &&
+             (
+               // Super admin updating a non-super-admin, non-original-owner admin
+               (memberId != request.auth.uid &&
+                resource.data.role == 'admin' &&
+                resource.data.isOriginalOwner != true &&
+                request.resource.data.role == 'admin' &&
+                request.resource.data.isOriginalOwner == false &&
+                areImmutableFieldsUnchanged([
+                  'id', 'shopId', 'uid', 'email', 'role',
+                  'isOriginalOwner', 'inviteCode', 'joinedAt'
+                ])) ||
+               // Super admin updating own non-privilege profile fields
+               (isOwner(memberId) &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'displayName', 'updatedAt'
+                ]))
+             );
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Users Collection (Private PII: strictly owner-read only)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isValidUser(request.resource.data, uid) &&
+                       (canSelfCreateUser(uid) || canCreateFlowAUser(uid));
+      allow update: if isValidUser(request.resource.data, uid) &&
+                       (canSelfUpdateUser(uid) ||
+                        isOriginalOwnerUserPromoted(uid) ||
+                        isAdminUserClearedOnRemoval(uid));
+      allow delete: if false;
+    }
+
+    // 2. Shops Collection (Multi-tenant root)
+    match /shops/{shopId} {
+      allow get: if isActiveShopMember(shopId) ||
+                    (isAuthenticated() && resource.data.ownerId == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+                       isValidShop(request.resource.data, shopId) &&
+                       request.resource.data.ownerId == request.auth.uid &&
+                       hasActiveMemberAfter(shopId, request.auth.uid) &&
+                       getAfter(memberPath(shopId, request.auth.uid)).data.isOriginalOwner == true &&
+                       getAfter(memberPath(shopId, request.auth.uid)).data.role == 'admin';
+
+      allow update: if isShopSuperAdminOrOriginalOwner(shopId) &&
+                       isValidShop(request.resource.data, shopId) &&
+                       areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']);
+
+      allow delete: if false;
+
+      // 3. Shop Members Subcollection
+      match /members/{memberId} {
+        allow read: if isActiveShopMember(shopId) ||
+                       (isOwner(memberId) &&
+                        resource.data.role == 'owner' &&
+                        exists(shopPath(shopId)) &&
+                        get(shopPath(shopId)).data.ownerId == request.auth.uid);
+
+        allow create: if isValidShopMember(request.resource.data, shopId, memberId) &&
+                         (canCreateInitialOwnerMember(shopId, memberId) ||
+                          canCreateFlowAMember(shopId, memberId) ||
+                          canCreateFlowBMember(shopId, memberId));
+
+        allow update: if isValidShopMember(request.resource.data, shopId, memberId) &&
+                         areImmutableFieldsUnchanged(['id', 'shopId', 'uid', 'joinedAt']) &&
+                         (canAutoPromoteOriginalOwnerMember(shopId, memberId) ||
+                          canLegacyOwnerSelfMigrate(shopId, memberId) ||
+                          canSuperAdminUpdateMember(shopId, memberId));
+
+        // Strictly prevent deleting any super_admin or original owner.
+        // Only super_admin can delete non-original-owner admin members.
+        allow delete: if isShopSuperAdmin(shopId) &&
+                         resource.data.role == 'admin' &&
+                         resource.data.isOriginalOwner != true &&
+                         memberId != request.auth.uid;
+      }
+
+      // 4. Operational Subcollections (Strict tenant isolation)
+      match /categories/{categoryId} {
+        allow read: if isActiveShopMember(shopId);
+        allow create: if isActiveShopMember(shopId) &&
+                         isValidCategory(request.resource.data, shopId, categoryId);
+        allow update: if isActiveShopMember(shopId) &&
+                         isValidCategory(request.resource.data, shopId, categoryId) &&
+                         areImmutableFieldsUnchanged(['id', 'shopId', 'createdAt']);
+        allow delete: if isActiveShopMember(shopId);
+      }
+
+      match /products/{productId} {
+        allow read: if isActiveShopMember(shopId);
+        allow create: if isActiveShopMember(shopId) &&
+                         isValidProduct(request.resource.data, shopId, productId);
+        allow update: if isActiveShopMember(shopId) &&
+                         isValidProduct(request.resource.data, shopId, productId) &&
+                         areImmutableFieldsUnchanged(['id', 'shopId', 'createdAt']);
+        allow delete: if isActiveShopMember(shopId);
+      }
+
+      match /stockHistory/{historyId} {
+        allow read: if isActiveShopMember(shopId);
+        allow create: if isActiveShopMember(shopId) &&
+                         isValidStockHistory(request.resource.data, shopId, historyId);
+        allow update: if isActiveShopMember(shopId) &&
+                         isValidStockHistory(request.resource.data, shopId, historyId) &&
+                         areImmutableFieldsUnchanged(['id', 'shopId', 'createdAt']);
+        allow delete: if isActiveShopMember(shopId);
+      }
+
+      match /sales/{saleId} {
+        allow read: if isActiveShopMember(shopId);
+        allow create: if isActiveShopMember(shopId) &&
+                         isValidSale(request.resource.data, shopId, saleId);
+        allow update: if isActiveShopMember(shopId) &&
+                         isValidSale(request.resource.data, shopId, saleId) &&
+                         areImmutableFieldsUnchanged(['id', 'shopId', 'createdBy', 'createdAt']);
+        allow delete: if isActiveShopMember(shopId);
+      }
+
+      match /customers/{customerId} {
+        allow read: if isActiveShopMember(shopId);
+        allow create: if isActiveShopMember(shopId) &&
+                         isValidCustomer(request.resource.data, shopId, customerId);
+        allow update: if isActiveShopMember(shopId) &&
+                         isValidCustomer(request.resource.data, shopId, customerId) &&
+                         areImmutableFieldsUnchanged(['id', 'shopId', 'createdAt']);
+        allow delete: if isActiveShopMember(shopId);
+      }
+
+      match /duePayments/{paymentId} {
+        allow read: if isActiveShopMember(shopId);
+        allow create: if isActiveShopMember(shopId) &&
+                         isValidDuePayment(request.resource.data, shopId, paymentId);
+        allow update: if isActiveShopMember(shopId) &&
+                         isValidDuePayment(request.resource.data, shopId, paymentId) &&
+                         areImmutableFieldsUnchanged(['id', 'shopId', 'receivedBy', 'createdAt']);
+        allow delete: if isActiveShopMember(shopId);
+      }
+    }
+
+    // 5. One-Time Shop Invite Codes
+    match /shopInvites/{code} {
+      allow get: if isAuthenticated();
+      allow list: if isActiveShopMember(resource.data.shopId);
+
+      allow create: if isValidShopInvite(request.resource.data, code) &&
+                       isShopSuperAdminOrOriginalOwner(request.resource.data.shopId) &&
+                       request.resource.data.status == 'active' &&
+                       request.resource.data.role == 'admin' &&
+                       request.resource.data.createdBy == request.auth.uid &&
+                       !('usedBy' in request.resource.data) &&
+                       !('usedByEmail' in request.resource.data) &&
+                       !('usedAt' in request.resource.data);
+
+      allow update: if isValidShopInvite(request.resource.data, code) &&
+                       resource.data.status == 'active' &&
+                       areImmutableFieldsUnchanged([
+                         'code', 'shopId', 'shopName', 'createdBy',
+                         'createdByEmail', 'role', 'createdAt', 'expiresAt'
+                       ]) &&
+                       (
+                         // Revoke active invite by super_admin or original owner
+                         (isShopSuperAdminOrOriginalOwner(resource.data.shopId) &&
+                          request.resource.data.status == 'revoked' &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])) ||
+                         // Atomic redemption by joining user in the same transaction
+                         (isAuthenticated() &&
+                          request.resource.data.status == 'used' &&
+                          request.resource.data.usedBy == request.auth.uid &&
+                          'usedAt' in request.resource.data &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                            'status', 'usedBy', 'usedByEmail', 'usedAt'
+                          ]) &&
+                          !exists(memberPath(resource.data.shopId, request.auth.uid)) &&
+                          existsAfter(memberPath(resource.data.shopId, request.auth.uid)) &&
+                          getAfter(memberPath(resource.data.shopId, request.auth.uid)).data.uid == request.auth.uid &&
+                          getAfter(memberPath(resource.data.shopId, request.auth.uid)).data.shopId == resource.data.shopId &&
+                          getAfter(memberPath(resource.data.shopId, request.auth.uid)).data.role == 'admin' &&
+                          getAfter(memberPath(resource.data.shopId, request.auth.uid)).data.status == 'active' &&
+                          getAfter(memberPath(resource.data.shopId, request.auth.uid)).data.get('inviteCode', '') == code)
+                       );
+
+      allow delete: if isShopSuperAdminOrOriginalOwner(resource.data.shopId);
+    }
+  }
+}

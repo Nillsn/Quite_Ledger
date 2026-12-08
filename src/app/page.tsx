@@ -1,0 +1,214 @@
+"use client";
+
+import React from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  AlertCircle,
+  ArrowRight,
+  Package,
+  ReceiptText,
+  Settings,
+  ShieldCheck,
+  Store,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { useAuth } from "@/context/AuthContext";
+import { getBusinessTypeLabel, shopPaths } from "@/lib/shop-service";
+
+export default function DashboardPage() {
+  const { shop } = useAuth();
+
+  const businessLabel = shop
+    ? getBusinessTypeLabel(shop.businessType, shop.customBusinessType)
+    : "Shop";
+
+  const stats = [
+    {
+      label: "Total Products",
+      value: "0",
+      hint: "Ready for catalog setup",
+      icon: Package,
+      accent: "bg-blue-50 text-blue-600",
+    },
+    {
+      label: "Low Stock Alerts",
+      value: "0",
+      hint: "No items below threshold",
+      icon: AlertCircle,
+      accent: "bg-amber-50 text-amber-600",
+    },
+    {
+      label: "Today's Sales",
+      value: `${shop?.currency ?? "BDT"} 0`,
+      hint: "0 invoices recorded",
+      icon: ReceiptText,
+      accent: "bg-emerald-50 text-emerald-600",
+    },
+    {
+      label: "Outstanding Dues",
+      value: `${shop?.currency ?? "BDT"} 0`,
+      hint: "0 customers with balance",
+      icon: Wallet,
+      accent: "bg-rose-50 text-rose-600",
+    },
+  ];
+
+  const quickActions = [
+    {
+      href: "/stock",
+      title: "Manage Stock",
+      description: "Add products, categories, and restock quantities.",
+      icon: Package,
+    },
+    {
+      href: "/sales",
+      title: "Record a Sale",
+      description: "Create bills with cash, digital, or credit payments.",
+      icon: ReceiptText,
+    },
+    {
+      href: "/customers",
+      title: "Customer Dues",
+      description: "Track balances and log due payments.",
+      icon: Users,
+    },
+    {
+      href: "/settings",
+      title: "Shop Settings",
+      description: "Update shop name, logo, and business details.",
+      icon: Settings,
+    },
+  ];
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        {/* Shop Hero Card */}
+        <section className="flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex items-center gap-4">
+            {shop?.logoBase64 ? (
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1">
+                <Image
+                  src={shop.logoBase64}
+                  alt={`${shop.name} logo`}
+                  width={64}
+                  height={64}
+                  unoptimized
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            ) : (
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
+                <Store className="h-8 w-8" />
+              </div>
+            )}
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  {shop?.name}
+                </h1>
+                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                  {businessLabel}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                Your isolated business workspace is active and synced with
+                Firestore.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/settings"
+            className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 sm:self-center"
+          >
+            <Settings className="h-4 w-4 text-slate-500" />
+            Edit Profile
+          </Link>
+        </section>
+
+        {/* KPI Grid */}
+        <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {stats.map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <div
+                key={stat.label}
+                className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-500">
+                    {stat.label}
+                  </span>
+                  <div
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl ${stat.accent}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                </div>
+                <p className="mt-3 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">{stat.hint}</p>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Quick Actions */}
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+            Quick Navigation
+          </h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {quickActions.map((action) => {
+              const Icon = action.icon;
+              return (
+                <Link
+                  key={action.href}
+                  href={action.href}
+                  className="group flex items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs transition hover:border-emerald-300 hover:shadow-sm"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition-colors group-hover:bg-emerald-50 group-hover:text-emerald-700">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        {action.title}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {action.description}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Multi-tenant architecture info */}
+        {shop && (
+          <section className="flex items-start gap-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-4 text-xs text-emerald-900">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            <div>
+              <p className="font-semibold">Multi-Tenant Workspace Active</p>
+              <p className="mt-0.5 text-emerald-800/80">
+                All collections for this shop are scoped under{" "}
+                <code className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px]">
+                  {shopPaths.shop(shop.id)}/...
+                </code>
+              </p>
+            </div>
+          </section>
+        )}
+      </div>
+    </AppShell>
+  );
+}
