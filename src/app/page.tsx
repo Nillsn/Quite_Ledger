@@ -252,6 +252,28 @@ export default function DashboardPage() {
             Quick Navigation
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => openCollectDueModal()}
+              className="group flex items-center justify-between gap-4 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 text-left shadow-xs transition hover:border-emerald-300 hover:bg-emerald-50/70 hover:shadow-sm"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
+                  <Banknote className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Collect Due Payment
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {customersWithDueCount > 0
+                      ? `${customersWithDueCount} ${customersWithDueCount === 1 ? "customer" : "customers"} owing ${formatCurrency(totalOutstandingDue, currency)}`
+                      : "Record a customer due collection in 1 step."}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-emerald-500 transition-transform group-hover:translate-x-0.5" />
+            </button>
             {quickActions.map((action) => {
               const Icon = action.icon;
               return (
