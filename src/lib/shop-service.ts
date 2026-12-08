@@ -201,11 +201,17 @@ export async function syncLegacyOwnerMembership(params: {
     userData?.role !== normalized.role;
 
   if (needsMigration && isOwner) {
-    const membersSnap = await getDocs(collection(db, shopPaths.members(shop.id)));
+    let memberCount = 1;
+    try {
+      const membersSnap = await getDocs(
+        collection(db, shopPaths.members(shop.id))
+      );
+      memberCount = membersSnap.size;
+    } catch {
+      memberCount = 1;
+    }
     const targetRole: MemberRole =
-      rawRole === "super_admin" || membersSnap.size > 1
-        ? "super_admin"
-        : "admin";
+      rawRole === "super_admin" || memberCount > 1 ? "super_admin" : "admin";
     const now = new Date().toISOString();
 
     const batch = writeBatch(db);

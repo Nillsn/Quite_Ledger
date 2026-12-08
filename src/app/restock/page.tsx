@@ -34,7 +34,8 @@ export default function RestockPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [stockHistory, setStockHistory] = useState<StockHistory[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedShopId, setLoadedShopId] = useState<string | null>(null);
+  const loading = Boolean(shop?.id) && loadedShopId !== shop?.id;
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("all");
@@ -43,18 +44,18 @@ export default function RestockPage() {
 
   useEffect(() => {
     if (!shop?.id) return;
-    setLoading(true);
+    const currentShopId = shop.id;
 
     let prodsLoaded = false;
     let catsLoaded = false;
     const markReady = () => {
       if (prodsLoaded && catsLoaded) {
-        setLoading(false);
+        setLoadedShopId(currentShopId);
       }
     };
 
     const unsubProds = subscribeProducts(
-      shop.id,
+      currentShopId,
       (data) => {
         setProducts(data);
         prodsLoaded = true;
@@ -69,7 +70,7 @@ export default function RestockPage() {
     );
 
     const unsubCats = subscribeCategories(
-      shop.id,
+      currentShopId,
       (data) => {
         setCategories(data);
         catsLoaded = true;
@@ -82,7 +83,7 @@ export default function RestockPage() {
     );
 
     const unsubHistory = subscribeStockHistory(
-      shop.id,
+      currentShopId,
       (data) => setStockHistory(data),
       (err) => console.error("Failed to load stock history:", err)
     );
@@ -428,8 +429,9 @@ export default function RestockPage() {
       </div>
 
       {/* 1-Click Restock Modal */}
-      {shop && (
+      {shop && selectedProduct && (
         <RestockModal
+          key={selectedProduct.id}
           product={selectedProduct}
           onClose={() => setSelectedProduct(null)}
           shopId={shop.id}

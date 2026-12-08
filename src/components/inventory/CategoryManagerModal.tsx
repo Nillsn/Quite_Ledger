@@ -52,14 +52,6 @@ export function CategoryManagerModal({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) {
-      setEditingId(null);
-      setConfirmDeleteId(null);
-      setNewName("");
-    }
-  }, [open]);
-
-  useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();

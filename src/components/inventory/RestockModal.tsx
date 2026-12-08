@@ -24,25 +24,20 @@ export function RestockModal({
   userId,
   currency = "BDT",
 }: RestockModalProps) {
-  const [incomingQuantity, setIncomingQuantity] = useState("10");
-  const [updatedCostPrice, setUpdatedCostPrice] = useState("");
+  const initialSuggestedQty = product
+    ? Math.max(1, (product.lowStockThreshold || 5) * 2 - product.quantity)
+    : 10;
+
+  const [incomingQuantity, setIncomingQuantity] = useState(
+    String(initialSuggestedQty)
+  );
+  const [updatedCostPrice, setUpdatedCostPrice] = useState(
+    product ? String(product.costPrice) : ""
+  );
   const [updatedSellingPrice, setUpdatedSellingPrice] = useState("");
   const [newExpiryDate, setNewExpiryDate] = useState("");
   const [restockDate, setRestockDate] = useState(getTodayISODate());
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!product) return;
-    const suggestedQty = Math.max(
-      1,
-      (product.lowStockThreshold || 5) * 2 - product.quantity
-    );
-    setIncomingQuantity(String(suggestedQty));
-    setUpdatedCostPrice(String(product.costPrice));
-    setUpdatedSellingPrice("");
-    setNewExpiryDate("");
-    setRestockDate(getTodayISODate());
-  }, [product]);
 
   useEffect(() => {
     if (!product) return;

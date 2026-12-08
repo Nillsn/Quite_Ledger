@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Package,
   ReceiptText,
+  RefreshCw,
   Settings,
   ShieldCheck,
   Store,
@@ -16,10 +17,47 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/context/AuthContext";
+import { getProductAlerts } from "@/lib/alerts";
+import { subscribeProducts } from "@/lib/inventory-service";
 import { getBusinessTypeLabel, shopPaths } from "@/lib/shop-service";
+import type { Product } from "@/types";
 
 export default function DashboardPage() {
   const { shop } = useAuth();
+  const [products, setProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    if (!shop?.id) return;
+    return subscribeProducts(shop.id, setProducts);
+  }, [shop?.id]);
+
+  const inventorySummary = useMemo(() => {
+    let lowOrOut = 0;
+    let outOfStock = 0;
+    let expiryAlerts = 0;
+    let totalUnits = 0;
+
+    products.forEach((p) => {
+      totalUnits += p.quantity;
+      const alerts = getProductAlerts(p);
+      if (alerts.stock.isLowOrOut) lowOrOut += 1;
+      if (alerts.stock.status === "out_of_stock") outOfStock += 1;
+      if (
+        alerts.expiry.status === "expired" ||
+        alerts.expiry.status === "expiring_soon"
+      ) {
+        expiryAlerts += 1;
+      }
+    });
+
+    return {
+      totalProducts: products.length,
+      totalUnits,
+      lowOrOut,
+      outOfStock,
+      expiryAlerts,
+    };
+  }, [products]);
 
   const businessLabel = shop
     ? getBusinessTypeLabel(shop.businessType, shop.customBusinessType)
@@ -28,15 +66,21 @@ export default function DashboardPage() {
   const stats = [
     {
       label: "Total Products",
-      value: "0",
-      hint: "Ready for catalog setup",
+      value: String(inventorySummary.totalProducts),
+      hint:
+        inventorySummary.totalProducts === 0
+          ? "Ready for catalog setup"
+          : `${inventorySummary.totalUnits} total units in stock`,
       icon: Package,
       accent: "bg-blue-50 text-blue-600",
     },
     {
       label: "Low Stock Alerts",
-      value: "0",
-      hint: "No items below threshold",
+      value: String(inventorySummary.lowOrOut),
+      hint:
+        inventorySummary.lowOrOut === 0
+          ? "No items below threshold"
+          : `${inventorySummary.outOfStock} out of stock · ${inventorySummary.expiryAlerts} expiry alerts`,
       icon: AlertCircle,
       accent: "bg-amber-50 text-amber-600",
     },
@@ -58,10 +102,16 @@ export default function DashboardPage() {
 
   const quickActions = [
     {
-      href: "/stock",
-      title: "Manage Stock",
-      description: "Add products, categories, and restock quantities.",
+      href: "/inventory",
+      title: "Manage Inventory",
+      description: "Add products, categories, expiry dates, and alert thresholds.",
       icon: Package,
+    },
+    {
+      href: "/restock",
+      title: "Restock Queue",
+      description: "1-click atomic restock for out-of-stock and low-stock items.",
+      icon: RefreshCw,
     },
     {
       href: "/sales",

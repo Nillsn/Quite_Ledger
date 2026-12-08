@@ -44,7 +44,8 @@ export default function InventoryPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [stockHistory, setStockHistory] = useState<StockHistory[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedShopId, setLoadedShopId] = useState<string | null>(null);
+  const loading = Boolean(shop?.id) && loadedShopId !== shop?.id;
 
   // Filters
   const [activeTab, setActiveTab] = useState<AlertFilterTab>("all");
@@ -67,18 +68,18 @@ export default function InventoryPage() {
 
   useEffect(() => {
     if (!shop?.id) return;
-    setLoading(true);
+    const currentShopId = shop.id;
 
     let catsLoaded = false;
     let prodsLoaded = false;
     const markReady = () => {
       if (catsLoaded && prodsLoaded) {
-        setLoading(false);
+        setLoadedShopId(currentShopId);
       }
     };
 
     const unsubCats = subscribeCategories(
-      shop.id,
+      currentShopId,
       (data) => {
         setCategories(data);
         catsLoaded = true;
@@ -93,7 +94,7 @@ export default function InventoryPage() {
     );
 
     const unsubProds = subscribeProducts(
-      shop.id,
+      currentShopId,
       (data) => {
         setProducts(data);
         prodsLoaded = true;
@@ -108,7 +109,7 @@ export default function InventoryPage() {
     );
 
     const unsubHistory = subscribeStockHistory(
-      shop.id,
+      currentShopId,
       (data) => setStockHistory(data),
       (err) => console.error("Failed to load stock history:", err)
     );
@@ -782,8 +783,9 @@ export default function InventoryPage() {
       </div>
 
       {/* Add / Edit Product Modal */}
-      {shop && (
+      {shop && productModalOpen && (
         <ProductFormModal
+          key={editingProduct?.id ?? "new-product"}
           open={productModalOpen}
           onClose={() => {
             setProductModalOpen(false);
@@ -798,7 +800,7 @@ export default function InventoryPage() {
       )}
 
       {/* Category Manager Modal */}
-      {shop && (
+      {shop && categoryModalOpen && (
         <CategoryManagerModal
           open={categoryModalOpen}
           onClose={() => setCategoryModalOpen(false)}
@@ -810,8 +812,9 @@ export default function InventoryPage() {
       )}
 
       {/* Quick Restock Modal */}
-      {shop && (
+      {shop && restockProduct && (
         <RestockModal
+          key={restockProduct.id}
           product={restockProduct}
           onClose={() => setRestockProduct(null)}
           shopId={shop.id}

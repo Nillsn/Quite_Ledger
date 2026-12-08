@@ -46,16 +46,28 @@ export function ProductFormModal({
 }: ProductFormModalProps) {
   const isEditing = Boolean(editingProduct);
 
-  const [name, setName] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [costPrice, setCostPrice] = useState("");
-  const [sellingPrice, setSellingPrice] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [lowStockThreshold, setLowStockThreshold] = useState(
-    String(DEFAULT_LOW_STOCK_THRESHOLD)
+  const [name, setName] = useState(editingProduct?.name ?? "");
+  const [categoryId, setCategoryId] = useState(
+    editingProduct ? editingProduct.categoryId || "" : categories[0]?.id ?? ""
   );
-  const [expiryDate, setExpiryDate] = useState("");
-  const [stockEntryDate, setStockEntryDate] = useState(getTodayISODate());
+  const [costPrice, setCostPrice] = useState(
+    editingProduct ? String(editingProduct.costPrice) : ""
+  );
+  const [sellingPrice, setSellingPrice] = useState(
+    editingProduct ? String(editingProduct.sellingPrice) : ""
+  );
+  const [quantity, setQuantity] = useState(
+    editingProduct ? String(editingProduct.quantity) : "1"
+  );
+  const [lowStockThreshold, setLowStockThreshold] = useState(
+    String(editingProduct?.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD)
+  );
+  const [expiryDate, setExpiryDate] = useState(
+    editingProduct?.expiryDate ?? ""
+  );
+  const [stockEntryDate, setStockEntryDate] = useState(
+    editingProduct?.stockEntryDate || getTodayISODate()
+  );
 
   // Inline quick-add category state
   const [showInlineCategory, setShowInlineCategory] = useState(false);
@@ -63,35 +75,6 @@ export function ProductFormModal({
   const [creatingCategory, setCreatingCategory] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-
-    if (editingProduct) {
-      setName(editingProduct.name);
-      setCategoryId(editingProduct.categoryId || "");
-      setCostPrice(String(editingProduct.costPrice));
-      setSellingPrice(String(editingProduct.sellingPrice));
-      setQuantity(String(editingProduct.quantity));
-      setLowStockThreshold(
-        String(editingProduct.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD)
-      );
-      setExpiryDate(editingProduct.expiryDate ?? "");
-      setStockEntryDate(editingProduct.stockEntryDate || getTodayISODate());
-    } else {
-      setName("");
-      setCategoryId(categories[0]?.id ?? "");
-      setCostPrice("");
-      setSellingPrice("");
-      setQuantity("1");
-      setLowStockThreshold(String(DEFAULT_LOW_STOCK_THRESHOLD));
-      setExpiryDate("");
-      setStockEntryDate(getTodayISODate());
-    }
-
-    setShowInlineCategory(false);
-    setInlineCategoryName("");
-  }, [open, editingProduct, categories.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return;

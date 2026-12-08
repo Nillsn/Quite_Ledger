@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Check,
   Copy,
@@ -22,7 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { RoleBadge } from "@/components/RoleBadge";
@@ -34,7 +34,6 @@ import {
   canRemoveAdmin,
   createAdminViaSecondaryApp,
   generateShopInviteCode,
-  listShopInvites,
   revokeShopInvite,
   removeAdminMember,
   sortMembers,
@@ -69,6 +68,7 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
   const [membersLoading, setMembersLoading] = useState(true);
   const [invites, setInvites] = useState<ShopInvite[]>([]);
   const [invitesLoading, setInvitesLoading] = useState(true);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [addMode, setAddMode] = useState<"direct" | "invite">("direct");
 
@@ -93,7 +93,6 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
   useEffect(() => {
     const db = getFirebaseDb();
     const membersCol = collection(db, shopPaths.members(shop.id));
-    setMembersLoading(true);
 
     const unsubscribe = onSnapshot(
       membersCol,
@@ -116,21 +115,32 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
     return () => unsubscribe();
   }, [shop]);
 
-  const loadInvites = useCallback(async () => {
-    setInvitesLoading(true);
-    try {
-      const data = await listShopInvites(shop.id);
-      setInvites(data);
-    } catch (err) {
-      console.error("Failed to load invites:", err);
-    } finally {
-      setInvitesLoading(false);
-    }
-  }, [shop.id]);
-
+  // Real-time subscription to shopInvites for this shop
   useEffect(() => {
-    void loadInvites();
-  }, [loadInvites]);
+    const db = getFirebaseDb();
+    const invitesQuery = query(
+      collection(db, shopPaths.invites()),
+      where("shopId", "==", shop.id)
+    );
+
+    const unsubscribe = onSnapshot(
+      invitesQuery,
+      (snap) => {
+        const items = snap.docs
+          .map((d) => d.data() as ShopInvite)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setInvites(items);
+        setNowMs(Date.now());
+        setInvitesLoading(false);
+      },
+      (err) => {
+        console.error("Failed to subscribe to invites:", err);
+        setInvitesLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [shop.id]);
 
   const handleCreateAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,7 +200,6 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
         createdByUid: user.uid,
         createdByEmail: user.email ?? "",
       });
-      setInvites((prev) => [invite, ...prev]);
       toast.success(`Invite code ${invite.code} generated.`);
     } catch (err) {
       const message =
@@ -218,11 +227,6 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
     setRevokingCode(code);
     try {
       await revokeShopInvite(code);
-      setInvites((prev) =>
-        prev.map((item) =>
-          item.code === code ? { ...item, status: "revoked" } : item
-        )
-      );
       toast.success(`Invite code ${code} revoked.`);
     } catch (err) {
       const message =
@@ -263,7 +267,7 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
   const activeInvitesCount = invites.filter(
     (inv) =>
       inv.status === "active" &&
-      new Date(inv.expiresAt).getTime() > Date.now()
+      new Date(inv.expiresAt).getTime() > nowMs
   ).length;
 
   return (
@@ -504,7 +508,7 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
                   {invites.map((invite) => {
                     const isExpired =
                       invite.status === "active" &&
-                      new Date(invite.expiresAt).getTime() <= Date.now();
+                      new Date(invite.expiresAt).getTime() <= nowMs;
                     const effectiveStatus = isExpired
                       ? "expired"
                       : invite.status;
