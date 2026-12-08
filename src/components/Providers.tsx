@@ -3,11 +3,12 @@
 import React from "react";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/context/AuthContext";
+import { DueCollectionProvider } from "@/context/DueCollectionContext";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      {children}
+      <DueCollectionProvider>{children}</DueCollectionProvider>
       <Toaster
         position="top-center"
         richColors

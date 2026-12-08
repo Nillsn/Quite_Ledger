@@ -20,10 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
-import {
-  DueCollectionProvider,
-  useDueCollection,
-} from "@/context/DueCollectionContext";
+import { useDueCollection } from "@/context/DueCollectionContext";
 import { getBusinessTypeLabel } from "@/lib/shop-service";
 import { cn } from "@/lib/utils";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -399,9 +396,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
-      <DueCollectionProvider>
-        <AppShellInner>{children}</AppShellInner>
-      </DueCollectionProvider>
+      <AppShellInner>{children}</AppShellInner>
     </ProtectedRoute>
   );
 }
