@@ -33,6 +33,7 @@ import {
   subscribeProducts,
   subscribeStockHistory,
 } from "@/lib/inventory-service";
+import { calculateRemainingStockValue } from "@/lib/salesService";
 import { cn, formatCurrency, formatDisplayDate } from "@/lib/utils";
 import type { Category, Product, StockHistory } from "@/types";
 
@@ -142,11 +143,9 @@ export default function InventoryPage() {
     let expiringSoon = 0;
     let expired = 0;
     let totalUnits = 0;
-    let totalCostValue = 0;
 
     enrichedProducts.forEach(({ product, alerts }) => {
       totalUnits += product.quantity;
-      totalCostValue += product.quantity * product.costPrice;
 
       if (alerts.stock.status === "out_of_stock") {
         outOfStock += 1;
@@ -162,6 +161,8 @@ export default function InventoryPage() {
       }
     });
 
+    const totalCostValue = calculateRemainingStockValue(products);
+
     return {
       all: products.length,
       lowStock,
@@ -171,7 +172,7 @@ export default function InventoryPage() {
       totalUnits,
       totalCostValue,
     };
-  }, [enrichedProducts, products.length]);
+  }, [enrichedProducts, products]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

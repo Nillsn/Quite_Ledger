@@ -130,7 +130,7 @@ export function generateInvoiceNumber(saleDate?: string): string {
   return `INV-${datePart}-${suffix}`;
 }
 
-function normalizeCustomerRecord(
+export function normalizeCustomerRecord(
   raw: Record<string, unknown>,
   id: string,
   shopId: string
@@ -162,7 +162,7 @@ function normalizeCustomerRecord(
   };
 }
 
-function normalizeSaleRecord(
+export function normalizeSaleRecord(
   raw: Record<string, unknown>,
   id: string,
   shopId: string
@@ -389,7 +389,7 @@ function validateSaleInputPrechecks(input: SaveSaleInput): {
   return { items, paidAmount, saleDate, customerId };
 }
 
-function assertAuthorizedMember(
+export function assertAuthorizedMember(
   memberSnap: DocumentSnapshot,
   userId: string
 ): void {

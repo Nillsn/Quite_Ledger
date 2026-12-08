@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
+  Banknote,
   Package,
   ReceiptText,
   RefreshCw,
@@ -17,18 +18,29 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/context/AuthContext";
-import { getProductAlerts } from "@/lib/alerts";
+import { useDueCollection } from "@/context/DueCollectionContext";
+import { getProductAlerts, getTodayISODate } from "@/lib/alerts";
 import { subscribeProducts } from "@/lib/inventory-service";
+import { subscribeSales } from "@/lib/salesService";
 import { getBusinessTypeLabel, shopPaths } from "@/lib/shop-service";
-import type { Product } from "@/types";
+import { formatCurrency } from "@/lib/utils";
+import type { Product, Sale } from "@/types";
 
 export default function DashboardPage() {
   const { shop } = useAuth();
+  const { totalOutstandingDue, customersWithDueCount, openCollectDueModal } =
+    useDueCollection();
   const [products, setProducts] = useState<Product[]>([]);
+  const [sales, setSales] = useState<Sale[]>([]);
 
   useEffect(() => {
     if (!shop?.id) return;
-    return subscribeProducts(shop.id, setProducts);
+    const unsubProds = subscribeProducts(shop.id, setProducts);
+    const unsubSales = subscribeSales(shop.id, setSales);
+    return () => {
+      unsubProds();
+      unsubSales();
+    };
   }, [shop?.id]);
 
   const inventorySummary = useMemo(() => {
@@ -59,6 +71,21 @@ export default function DashboardPage() {
     };
   }, [products]);
 
+  const todaySummary = useMemo(() => {
+    const today = getTodayISODate();
+    let revenue = 0;
+    let count = 0;
+    for (const s of sales) {
+      if (s.saleDate === today) {
+        revenue += s.totalRevenue;
+        count += 1;
+      }
+    }
+    return { revenue, count };
+  }, [sales]);
+
+  const currency = shop?.currency ?? "BDT";
+
   const businessLabel = shop
     ? getBusinessTypeLabel(shop.businessType, shop.customBusinessType)
     : "Shop";
@@ -86,15 +113,15 @@ export default function DashboardPage() {
     },
     {
       label: "Today's Sales",
-      value: `${shop?.currency ?? "BDT"} 0`,
-      hint: "0 invoices recorded",
+      value: formatCurrency(todaySummary.revenue, currency),
+      hint: `${todaySummary.count} ${todaySummary.count === 1 ? "invoice" : "invoices"} recorded`,
       icon: ReceiptText,
       accent: "bg-emerald-50 text-emerald-600",
     },
     {
       label: "Outstanding Dues",
-      value: `${shop?.currency ?? "BDT"} 0`,
-      hint: "0 customers with balance",
+      value: formatCurrency(totalOutstandingDue, currency),
+      hint: `${customersWithDueCount} ${customersWithDueCount === 1 ? "customer" : "customers"} with balance`,
       icon: Wallet,
       accent: "bg-rose-50 text-rose-600",
     },
@@ -172,13 +199,23 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <Link
-            href="/settings"
-            className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 sm:self-center"
-          >
-            <Settings className="h-4 w-4 text-slate-500" />
-            Edit Profile
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
+            <button
+              type="button"
+              onClick={() => openCollectDueModal()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+            >
+              <Banknote className="h-4 w-4" />
+              Collect Due
+            </button>
+            <Link
+              href="/settings"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+            >
+              <Settings className="h-4 w-4 text-slate-500" />
+              Edit Profile
+            </Link>
+          </div>
         </section>
 
         {/* KPI Grid */}

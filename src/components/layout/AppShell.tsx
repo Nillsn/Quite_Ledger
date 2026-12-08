@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Banknote,
   LayoutDashboard,
   LogOut,
   Package,
@@ -19,6 +20,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import {
+  DueCollectionProvider,
+  useDueCollection,
+} from "@/context/DueCollectionContext";
 import { getBusinessTypeLabel } from "@/lib/shop-service";
 import { cn } from "@/lib/utils";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -98,6 +103,7 @@ function ShopAvatar({
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
   const { user, shop, role, signOut } = useAuth();
+  const { customersWithDueCount, openCollectDueModal } = useDueCollection();
   const [collapsed, setCollapsed] = useState(false);
 
   const businessLabel = shop
@@ -257,6 +263,21 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
+            {shop && (
+              <button
+                type="button"
+                onClick={() => openCollectDueModal()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+              >
+                <Banknote className="h-3.5 w-3.5" />
+                <span>Collect Due</span>
+                {customersWithDueCount > 0 && (
+                  <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none">
+                    {customersWithDueCount}
+                  </span>
+                )}
+              </button>
+            )}
             {user?.email && (
               <span className="hidden truncate text-xs text-slate-500 lg:inline">
                 {user.email}
@@ -280,7 +301,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Mobile Sticky Header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur md:hidden">
           {shop ? (
             <Link href="/settings" className="flex min-w-0 items-center gap-2.5">
               <ShopAvatar
@@ -304,19 +325,31 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </span>
           )}
 
-          <Link
-            href="/settings/team"
-            className="shrink-0"
-            aria-label="View role and team settings"
-          >
-            {role ? (
-              <RoleBadge role={role} size="sm" />
-            ) : (
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                QuiteLedger
-              </span>
+          <div className="flex shrink-0 items-center gap-2">
+            {shop && (
+              <button
+                type="button"
+                onClick={() => openCollectDueModal()}
+                className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition active:bg-emerald-700"
+              >
+                <Banknote className="h-3.5 w-3.5" />
+                <span>Collect Due</span>
+              </button>
             )}
-          </Link>
+            <Link
+              href="/settings/team"
+              className="shrink-0"
+              aria-label="View role and team settings"
+            >
+              {role ? (
+                <RoleBadge role={role} size="sm" />
+              ) : (
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                  QuiteLedger
+                </span>
+              )}
+            </Link>
+          </div>
         </header>
 
         {/* Page Content */}
@@ -366,7 +399,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
-      <AppShellInner>{children}</AppShellInner>
+      <DueCollectionProvider>
+        <AppShellInner>{children}</AppShellInner>
+      </DueCollectionProvider>
     </ProtectedRoute>
   );
 }

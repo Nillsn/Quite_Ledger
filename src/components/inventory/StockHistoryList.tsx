@@ -39,6 +39,12 @@ export function StockHistoryList({
       <div className="divide-y divide-slate-100 md:hidden">
         {visible.map((entry) => {
           const isRestock = entry.type === "restock";
+          const isSale = entry.type === "sale" || entry.quantityAdded < 0;
+          const isReturn = entry.type === "return";
+          const qtyLabel =
+            entry.quantityAdded >= 0
+              ? `+${entry.quantityAdded}`
+              : `${entry.quantityAdded}`;
           return (
             <div key={entry.id} className="space-y-2 p-4">
               <div className="flex items-start justify-between gap-2">
@@ -53,9 +59,13 @@ export function StockHistoryList({
                 <span
                   className={cn(
                     "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize",
-                    isRestock
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-blue-50 text-blue-700"
+                    isSale
+                      ? "bg-rose-50 text-rose-700"
+                      : isReturn
+                        ? "bg-amber-50 text-amber-800"
+                        : isRestock
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-blue-50 text-blue-700"
                   )}
                 >
                   {isRestock ? (
@@ -69,9 +79,18 @@ export function StockHistoryList({
 
               <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs">
                 <div>
-                  <span className="block text-[10px] text-slate-400">Added</span>
-                  <span className="font-semibold text-emerald-700">
-                    +{entry.quantityAdded}
+                  <span className="block text-[10px] text-slate-400">
+                    Qty Change
+                  </span>
+                  <span
+                    className={cn(
+                      "font-semibold",
+                      entry.quantityAdded < 0
+                        ? "text-rose-600"
+                        : "text-emerald-700"
+                    )}
+                  >
+                    {qtyLabel}
                   </span>
                 </div>
                 <div>
@@ -87,7 +106,7 @@ export function StockHistoryList({
                     Total Cost
                   </span>
                   <span className="font-semibold text-slate-900">
-                    {formatCurrency(entry.totalCost, currency)}
+                    {formatCurrency(Math.abs(entry.totalCost), currency)}
                   </span>
                 </div>
               </div>
@@ -104,7 +123,7 @@ export function StockHistoryList({
               <th className="px-4 py-3">Date</th>
               <th className="px-4 py-3">Product</th>
               <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3 text-right">Qty Added</th>
+              <th className="px-4 py-3 text-right">Qty Change</th>
               <th className="px-4 py-3 text-right">Cost Price</th>
               <th className="px-4 py-3 text-right">Total Cost</th>
             </tr>
@@ -112,6 +131,12 @@ export function StockHistoryList({
           <tbody className="divide-y divide-slate-100">
             {visible.map((entry) => {
               const isRestock = entry.type === "restock";
+              const isSale = entry.type === "sale" || entry.quantityAdded < 0;
+              const isReturn = entry.type === "return";
+              const qtyLabel =
+                entry.quantityAdded >= 0
+                  ? `+${entry.quantityAdded}`
+                  : `${entry.quantityAdded}`;
               return (
                 <tr key={entry.id} className="hover:bg-slate-50/60">
                   <td className="whitespace-nowrap px-4 py-3 text-xs font-medium text-slate-600">
@@ -132,9 +157,13 @@ export function StockHistoryList({
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize",
-                        isRestock
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-blue-50 text-blue-700"
+                        isSale
+                          ? "bg-rose-50 text-rose-700"
+                          : isReturn
+                            ? "bg-amber-50 text-amber-800"
+                            : isRestock
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-blue-50 text-blue-700"
                       )}
                     >
                       {isRestock ? (
@@ -145,14 +174,21 @@ export function StockHistoryList({
                       {entry.type}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-emerald-700">
-                    +{entry.quantityAdded}
+                  <td
+                    className={cn(
+                      "whitespace-nowrap px-4 py-3 text-right font-semibold",
+                      entry.quantityAdded < 0
+                        ? "text-rose-600"
+                        : "text-emerald-700"
+                    )}
+                  >
+                    {qtyLabel}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right text-slate-700">
                     {formatCurrency(entry.costPrice, currency)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-slate-900">
-                    {formatCurrency(entry.totalCost, currency)}
+                    {formatCurrency(Math.abs(entry.totalCost), currency)}
                   </td>
                 </tr>
               );

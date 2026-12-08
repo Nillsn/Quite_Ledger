@@ -82,8 +82,8 @@ service cloud.firestore {
     //   - invoiceNumber: string (required, 1..64 chars)
     //   - saleDate: string (required, calendar date YYYY-MM-DD or ISO 8601 datetime)
     //   - customerId: string (optional, 0..128 chars; required 1..128 chars when dueAmount > 0)
-    //   - customerName: string (optional, 0..120 chars)
-    //   - isWalkIn: bool (optional)
+    //   - customerName: string (required, 1..120 chars)
+    //   - isWalkIn: bool (required)
     //   - items: list<map> (required, 1..200 SaleItem objects; productId, productName,
     //     quantity, costPriceAtSale, sellingPriceAtSale, subtotal required; unit,
     //     costPrice, unitPrice, discount optional)
@@ -119,6 +119,24 @@ service cloud.firestore {
     //   - notes: string (optional, 0..1000 chars)
     //   - createdAt: string (required, ISO 8601 datetime, immutable)
     //   - updatedAt: string (required, ISO 8601 datetime)
+    //
+    // Subcollection: shops/{shopId}/duePayments
+    // Document ID: {paymentId}
+    // Fields:
+    //   - id: string (required, matches {paymentId}, 1..128 chars, immutable)
+    //   - shopId: string (required, matches {shopId}, 1..128 chars, immutable)
+    //   - customerId: string (required, 1..128 chars)
+    //   - customerName: string (optional, 0..120 chars)
+    //   - saleId: string (optional, 0..128 chars)
+    //   - amount: number (required, > 0 and <= previousDue, 0.0001..1e12)
+    //   - paymentMethod: string (required, 'cash' | 'card' | 'mobile_banking' | 'bank_transfer')
+    //   - previousDue: number (required, 0..1e12)
+    //   - remainingDue: number (required, 0..previousDue)
+    //   - note: string (optional, 0..1000 chars)
+    //   - receivedBy: string (required, 1..128 chars, immutable)
+    //   - receivedByName: string (optional, 0..100 chars)
+    //   - paidAt: string (required, calendar date YYYY-MM-DD or ISO 8601 datetime)
+    //   - createdAt: string (required, ISO 8601 datetime, immutable)
     //
     // ===============================================================
 
@@ -499,7 +517,8 @@ service cloud.firestore {
 
     function isValidSale(data, shopId, saleId) {
       return hasRequiredFields([
-               'id', 'shopId', 'invoiceNumber', 'saleDate', 'items',
+               'id', 'shopId', 'invoiceNumber', 'saleDate',
+               'customerName', 'isWalkIn', 'items',
                'totalRevenue', 'totalCost', 'netProfit',
                'paidAmount', 'dueAmount', 'paymentMethod', 'paymentStatus',
                'createdBy', 'createdAt', 'updatedAt'
@@ -520,19 +539,23 @@ service cloud.firestore {
              validStringValue(data.invoiceNumber, 1, 64) &&
              isValidCalendarDate(data.saleDate) &&
              isValidOptionalString(data, 'customerId', 0, 128) &&
-             isValidOptionalString(data, 'customerName', 0, 120) &&
-             (!('isWalkIn' in data) || data.isWalkIn is bool) &&
+             validStringValue(data.customerName, 1, 120) &&
+             data.isWalkIn is bool &&
              data.items is list &&
              data.items.size() >= 1 &&
              data.items.size() <= 200 &&
              isValidSaleItem(data.items[0]) &&
+             isValidSaleItem(data.items[data.items.size() - 1]) &&
              isValidNumberRange(data.totalRevenue, 0, 1000000000000) &&
              isValidNumberRange(data.totalCost, 0, 1000000000000) &&
              isValidNumberRange(data.netProfit, -1000000000000, 1000000000000) &&
              isValidNumberRange(data.paidAmount, 0, 1000000000000) &&
              isValidNumberRange(data.dueAmount, 0, 1000000000000) &&
+             data.paidAmount <= data.totalRevenue &&
              (data.dueAmount == 0 ||
-              ('customerId' in data && validStringValue(data.customerId, 1, 128))) &&
+              (data.isWalkIn == false &&
+               'customerId' in data &&
+               validStringValue(data.customerId, 1, 128))) &&
              data.paymentMethod in ['cash', 'card', 'mobile_banking', 'bank_transfer', 'credit'] &&
              data.paymentStatus in ['paid', 'partial', 'due'] &&
              isValidOptionalString(data, 'notes', 0, 1000) &&
@@ -584,7 +607,7 @@ service cloud.firestore {
              hasOnlyAllowedFields([
                'id', 'shopId', 'customerId', 'customerName', 'saleId',
                'amount', 'paymentMethod', 'previousDue', 'remainingDue',
-               'note', 'receivedBy', 'paidAt', 'createdAt'
+               'note', 'receivedBy', 'receivedByName', 'paidAt', 'createdAt'
              ]) &&
              data.id == paymentId &&
              data.shopId == shopId &&
@@ -597,9 +620,12 @@ service cloud.firestore {
              data.paymentMethod in ['cash', 'card', 'mobile_banking', 'bank_transfer'] &&
              isValidNumberRange(data.previousDue, 0, 1000000000000) &&
              isValidNumberRange(data.remainingDue, 0, 1000000000000) &&
+             data.amount <= data.previousDue &&
+             data.remainingDue <= data.previousDue &&
              isValidOptionalString(data, 'note', 0, 1000) &&
              validStringValue(data.receivedBy, 1, 128) &&
-             isValidDateString(data.paidAt) &&
+             isValidOptionalString(data, 'receivedByName', 0, 100) &&
+             isValidCalendarDate(data.paidAt) &&
              isValidDateString(data.createdAt);
     }
 
