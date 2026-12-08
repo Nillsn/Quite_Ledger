@@ -1,4 +1,9 @@
 import {
+  getAnalytics,
+  isSupported as isAnalyticsSupported,
+  type Analytics,
+} from "firebase/analytics";
+import {
   deleteApp,
   getApp,
   getApps,
@@ -14,6 +19,11 @@ import {
 } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
+const isPlaceholder = (value: string) =>
+  !value || value.startsWith("your_") || value.includes("your_project_id");
+
+const measurementId = process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID ?? "";
+
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "",
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "",
@@ -21,10 +31,8 @@ export const firebaseConfig = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ?? "",
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? "",
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "",
+  ...(!isPlaceholder(measurementId) ? { measurementId } : {}),
 };
-
-const isPlaceholder = (value: string) =>
-  !value || value.startsWith("your_") || value.includes("your_project_id");
 
 export const isFirebaseConfigured = Boolean(
   !isPlaceholder(firebaseConfig.apiKey) &&
@@ -36,11 +44,34 @@ export const isFirebaseConfigured = Boolean(
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
+let analytics: Analytics | null = null;
+let analyticsPromise: Promise<Analytics | null> | null = null;
+
+export function getFirebaseAnalytics(): Promise<Analytics | null> {
+  if (typeof window === "undefined" || !app || !firebaseConfig.measurementId) {
+    return Promise.resolve(null);
+  }
+  if (analytics) {
+    return Promise.resolve(analytics);
+  }
+  if (!analyticsPromise) {
+    const firebaseApp = app;
+    analyticsPromise = isAnalyticsSupported()
+      .then((supported) => {
+        if (!supported) return null;
+        analytics = getAnalytics(firebaseApp);
+        return analytics;
+      })
+      .catch(() => null);
+  }
+  return analyticsPromise;
+}
 
 if (typeof window !== "undefined" && isFirebaseConfigured) {
   app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
+  void getFirebaseAnalytics();
 }
 
 export function getFirebaseAuth(): Auth {
@@ -110,4 +141,4 @@ export async function createSecondaryAuthUser(params: {
   }
 }
 
-export { app, auth, db };
+export { app, auth, db, analytics };

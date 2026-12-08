@@ -441,3 +441,100 @@ export async function restockProductTransaction(
     };
   });
 }
+
+export interface UpdateStockHistoryInput {
+  historyId: string;
+  quantityAdded: number;
+  costPrice: number;
+  date: string;
+  expiryDate?: string;
+  note?: string;
+}
+
+/**
+ * Atomically edits an `initial` or `restock` StockHistory record and adjusts the
+ * corresponding product's live quantity by the quantity delta.
+ */
+export async function updateStockHistoryEntryTransaction(
+  shopId: string,
+  input: UpdateStockHistoryInput
+): Promise<void> {
+  const newQtyAdded = Math.floor(Number(input.quantityAdded));
+  if (!Number.isFinite(newQtyAdded) || newQtyAdded <= 0) {
+    throw new Error("Added quantity must be greater than 0.");
+  }
+
+  const newCostPrice = roundMoney(Number(input.costPrice));
+  if (!Number.isFinite(newCostPrice) || newCostPrice < 0) {
+    throw new Error("Cost price must be 0 or greater.");
+  }
+
+  const cleanDate = input.date?.trim() || getTodayISODate();
+  const cleanExpiry = input.expiryDate?.trim() || "";
+  const cleanNote = input.note?.trim() || "";
+
+  const db = getFirebaseDb();
+  const historyRef = doc(db, shopPaths.stockHistory(shopId), input.historyId);
+
+  await runTransaction(db, async (transaction) => {
+    const historySnap = await transaction.get(historyRef);
+    if (!historySnap.exists()) {
+      throw new Error("Stock entry record no longer exists.");
+    }
+
+    const oldEntry = historySnap.data() as StockHistory;
+    if (oldEntry.type !== "initial" && oldEntry.type !== "restock") {
+      throw new Error("Only initial or restock entries can be edited here.");
+    }
+
+    const productRef = doc(db, shopPaths.products(shopId), oldEntry.productId);
+    const productSnap = await transaction.get(productRef);
+
+    const delta = newQtyAdded - Number(oldEntry.quantityAdded ?? 0);
+    const now = new Date().toISOString();
+
+    if (productSnap.exists()) {
+      const product = productSnap.data() as Product;
+      const currentQty = Math.max(0, Number(product.quantity ?? 0));
+      const nextQty = currentQty + delta;
+      if (nextQty < 0) {
+        throw new Error(
+          `Cannot reduce stock-in by ${Math.abs(delta)} units because only ${currentQty} units remain in inventory.`
+        );
+      }
+
+      const productUpdates: Record<string, unknown> = {
+        quantity: nextQty,
+        updatedAt: now,
+      };
+      if (newCostPrice !== Number(oldEntry.costPrice ?? 0)) {
+        productUpdates.costPrice = newCostPrice;
+      }
+      if (cleanExpiry) {
+        productUpdates.expiryDate = cleanExpiry;
+      }
+      transaction.update(productRef, productUpdates);
+    }
+
+    const updatedNewQuantity =
+      oldEntry.previousQuantity !== undefined
+        ? Math.max(0, Number(oldEntry.previousQuantity) + newQtyAdded)
+        : oldEntry.newQuantity !== undefined
+          ? Math.max(0, Number(oldEntry.newQuantity) + delta)
+          : undefined;
+
+    const historyUpdates: Record<string, unknown> = {
+      quantityAdded: newQtyAdded,
+      costPrice: newCostPrice,
+      totalCost: roundMoney(newQtyAdded * newCostPrice),
+      date: cleanDate,
+      expiryDate: cleanExpiry ? cleanExpiry : deleteField(),
+      note: cleanNote ? cleanNote : deleteField(),
+    };
+    if (updatedNewQuantity !== undefined) {
+      historyUpdates.newQuantity = updatedNewQuantity;
+    }
+
+    transaction.update(historyRef, historyUpdates);
+  });
+}

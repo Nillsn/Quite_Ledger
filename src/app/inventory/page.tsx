@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
@@ -37,9 +38,30 @@ import { calculateRemainingStockValue } from "@/lib/salesService";
 import { cn, formatCurrency, formatDisplayDate } from "@/lib/utils";
 import type { Category, Product, StockHistory } from "@/types";
 
-type AlertFilterTab = "all" | "low_stock" | "expiring_soon" | "expired";
+type AlertFilterTab =
+  | "all"
+  | "low_stock"
+  | "expiring"
+  | "expiring_soon"
+  | "expired";
 
-export default function InventoryPage() {
+function resolveFilterTab(rawFilter: string | null): AlertFilterTab {
+  switch (rawFilter) {
+    case "low_stock":
+    case "expiring":
+    case "expiring_soon":
+    case "expired":
+      return rawFilter;
+    default:
+      return "all";
+  }
+}
+
+function InventoryContent({
+  initialFilter = "all",
+}: {
+  initialFilter?: AlertFilterTab;
+}) {
   const { shop, user } = useAuth();
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -49,7 +71,7 @@ export default function InventoryPage() {
   const loading = Boolean(shop?.id) && loadedShopId !== shop?.id;
 
   // Filters
-  const [activeTab, setActiveTab] = useState<AlertFilterTab>("all");
+  const [activeTab, setActiveTab] = useState<AlertFilterTab>(initialFilter);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -182,6 +204,13 @@ export default function InventoryPage() {
         return false;
       }
       if (
+        activeTab === "expiring" &&
+        alerts.expiry.status !== "expiring_soon" &&
+        alerts.expiry.status !== "expired"
+      ) {
+        return false;
+      }
+      if (
         activeTab === "expiring_soon" &&
         alerts.expiry.status !== "expiring_soon"
       ) {
@@ -257,6 +286,12 @@ export default function InventoryPage() {
       label: "Low Stock",
       count: counts.lowStock,
       tone: "amber",
+    },
+    {
+      id: "expiring",
+      label: "Expiring / Expired",
+      count: counts.expiringSoon + counts.expired,
+      tone: counts.expired > 0 ? "rose" : "amber",
     },
     {
       id: "expiring_soon",
@@ -918,5 +953,28 @@ export default function InventoryPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+function InventorySearchWrapper() {
+  const searchParams = useSearchParams();
+  const initialFilter = resolveFilterTab(searchParams.get("filter"));
+  return <InventoryContent key={initialFilter} initialFilter={initialFilter} />;
+}
+
+export default function InventoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <div className="flex items-center justify-center gap-2 rounded-3xl border border-slate-200/80 bg-white py-16 text-sm text-slate-500">
+            <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+            Loading inventory...
+          </div>
+        </AppShell>
+      }
+    >
+      <InventorySearchWrapper />
+    </Suspense>
   );
 }

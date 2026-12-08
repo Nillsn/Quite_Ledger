@@ -394,6 +394,118 @@ export async function collectDueTransaction({
   });
 }
 
+export interface UpdateDuePaymentInput {
+  shopId: string;
+  paymentId: string;
+  amount: number;
+  paymentDate: string;
+  paymentMethod: DuePaymentMethod;
+  note?: string;
+  userId: string;
+}
+
+/**
+ * Atomically updates a due collection payment record and recalculates the
+ * customer's `currentDue` and `totalPaid` balances inside a Firestore transaction.
+ */
+export async function updateDuePaymentTransaction({
+  shopId,
+  paymentId,
+  amount: rawAmount,
+  paymentDate,
+  paymentMethod,
+  note,
+  userId,
+}: UpdateDuePaymentInput): Promise<void> {
+  if (!userId) {
+    throw new Error("You must be signed in to edit a due payment.");
+  }
+
+  const newAmount = roundMoney(Number(rawAmount));
+  if (!Number.isFinite(newAmount) || newAmount <= 0) {
+    throw new Error("Payment amount must be greater than 0.");
+  }
+
+  const db = getFirebaseDb();
+  const memberRef = doc(db, shopPaths.member(shopId, userId));
+  const paymentRef = doc(db, shopPaths.duePayments(shopId), paymentId);
+
+  await runTransaction(db, async (tx) => {
+    const [memberSnap, paymentSnap] = await Promise.all([
+      tx.get(memberRef),
+      tx.get(paymentRef),
+    ]);
+
+    assertAuthorizedMember(memberSnap, userId);
+
+    if (!paymentSnap.exists()) {
+      throw new Error("Due payment record no longer exists.");
+    }
+
+    const oldPayment = normalizeDuePaymentRecord(
+      paymentSnap.data() as Record<string, unknown>,
+      paymentSnap.id,
+      shopId
+    );
+
+    const customerRef = doc(db, shopPaths.customers(shopId), oldPayment.customerId);
+    const customerSnap = await tx.get(customerRef);
+
+    if (!customerSnap.exists()) {
+      throw new Error("Associated customer no longer exists.");
+    }
+
+    const customer = normalizeCustomerRecord(
+      customerSnap.data() as Record<string, unknown>,
+      customerSnap.id,
+      shopId
+    );
+
+    const delta = roundMoney(newAmount - oldPayment.amount);
+    const maxAllowedAmount = roundMoney(customer.currentDue + oldPayment.amount);
+
+    if (newAmount > maxAllowedAmount) {
+      throw new Error(
+        `Amount cannot exceed customer's available due balance (${maxAllowedAmount}).`
+      );
+    }
+
+    const newCurrentDue = Math.max(0, roundMoney(customer.currentDue - delta));
+    const newTotalPaid = Math.max(
+      0,
+      roundMoney((customer.totalPaid ?? 0) + delta)
+    );
+    const effectivePreviousDue = Math.max(
+      oldPayment.previousDue,
+      maxAllowedAmount,
+      newAmount
+    );
+    const newRemainingDue = Math.max(
+      0,
+      roundMoney(effectivePreviousDue - newAmount)
+    );
+
+    const now = new Date().toISOString();
+    const paidAt = toPaymentPaidAtISO(paymentDate);
+    const trimmedNote = note?.trim() || "";
+
+    tx.update(customerRef, {
+      currentDue: newCurrentDue,
+      totalPaid: newTotalPaid,
+      updatedAt: now,
+    });
+
+    tx.update(paymentRef, {
+      amount: newAmount,
+      paymentMethod,
+      paidAt,
+      previousDue: effectivePreviousDue,
+      remainingDue: newRemainingDue,
+      note: trimmedNote ? trimmedNote : deleteField(),
+    });
+  });
+}
+
 export type CustomerTimelineEntry =
   | {
       kind: "sale";
