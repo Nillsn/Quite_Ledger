@@ -113,7 +113,7 @@ export function CustomerLedgerStatement({
   return (
     <div className="space-y-4">
       {/* Date Filters & Export Toolbar */}
-      <div className="flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs lg:flex-row lg:items-end lg:justify-between">
+      <div className="ql-card flex flex-col gap-4 rounded-3xl p-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:items-end">
           <div>
             <label
@@ -208,37 +208,37 @@ export function CustomerLedgerStatement({
 
       {/* Period Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
-          <p className="text-[11px] font-medium text-slate-500">
+        <div className="ql-card rounded-2xl p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Opening Balance
           </p>
-          <p className="mt-1 text-base font-bold text-slate-900">
+          <p className="tabular-nums mt-1.5 font-display text-base font-extrabold text-slate-900">
             {formatCurrency(ledger.openingBalance, currency)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
-          <p className="text-[11px] font-medium text-slate-500">
+        <div className="ql-card rounded-2xl p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Period Billed (Debit)
           </p>
-          <p className="mt-1 text-base font-bold text-slate-900">
+          <p className="tabular-nums mt-1.5 font-display text-base font-extrabold text-slate-900">
             {formatCurrency(ledger.periodDebit, currency)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
-          <p className="text-[11px] font-medium text-slate-500">
+        <div className="ql-card rounded-2xl p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Period Paid (Credit)
           </p>
-          <p className="mt-1 text-base font-bold text-emerald-700">
+          <p className="tabular-nums mt-1.5 font-display text-base font-extrabold text-emerald-700">
             {formatCurrency(ledger.periodCredit, currency)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
-          <p className="text-[11px] font-medium text-slate-500">
+        <div className="ql-card rounded-2xl p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Closing Balance
           </p>
           <p
             className={cn(
-              "mt-1 text-base font-bold",
+              "tabular-nums mt-1.5 font-display text-base font-extrabold",
               ledger.closingBalance > 0 ? "text-rose-600" : "text-emerald-600"
             )}
           >
@@ -248,7 +248,7 @@ export function CustomerLedgerStatement({
       </div>
 
       {/* Accounting Ledger Table */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs">
+      <div className="ql-card overflow-hidden rounded-3xl">
         {ledger.rows.length === 0 && !ledger.hasOpeningBalance ? (
           <div className="p-8 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
@@ -316,19 +316,19 @@ export function CustomerLedgerStatement({
                       </span>
                       <span className="leading-relaxed">{row.particulars}</span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right text-xs font-semibold text-slate-900">
+                    <td className="tabular-nums whitespace-nowrap px-4 py-3 text-right text-xs font-semibold text-slate-900">
                       {row.debit > 0
                         ? formatCurrency(row.debit, currency)
                         : "—"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right text-xs font-semibold text-emerald-700">
+                    <td className="tabular-nums whitespace-nowrap px-4 py-3 text-right text-xs font-semibold text-emerald-700">
                       {row.credit > 0
                         ? formatCurrency(row.credit, currency)
                         : "—"}
                     </td>
                     <td
                       className={cn(
-                        "whitespace-nowrap px-4 py-3 text-right text-xs font-bold",
+                        "tabular-nums whitespace-nowrap px-4 py-3 text-right text-xs font-bold",
                         row.runningBalance > 0
                           ? "text-rose-600"
                           : "text-emerald-600"
@@ -344,15 +344,15 @@ export function CustomerLedgerStatement({
                   <td className="px-4 py-3.5 text-xs" colSpan={2}>
                     Period Totals / Closing Balance
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs">
+                  <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-right text-xs">
                     {formatCurrency(ledger.periodDebit, currency)}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-emerald-700">
+                  <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-right text-xs text-emerald-700">
                     {formatCurrency(ledger.periodCredit, currency)}
                   </td>
                   <td
                     className={cn(
-                      "whitespace-nowrap px-4 py-3.5 text-right text-xs",
+                      "tabular-nums whitespace-nowrap px-4 py-3.5 text-right text-xs",
                       ledger.closingBalance > 0
                         ? "text-rose-600"
                         : "text-emerald-600"

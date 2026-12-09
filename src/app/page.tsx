@@ -11,7 +11,6 @@ import {
   CalendarClock,
   ChevronLeft,
   ChevronRight,
-  Loader2,
   Package,
   PackagePlus,
   Plus,
@@ -20,7 +19,6 @@ import {
   Store,
   TrendingUp,
   Wallet,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -37,6 +35,12 @@ import { ProductFormModal } from "@/components/inventory/ProductFormModal";
 import { RestockModal } from "@/components/inventory/RestockModal";
 import { AppShell } from "@/components/layout/AppShell";
 import { SaleFormPanel } from "@/components/sales/SaleFormPanel";
+import { ModalSheet } from "@/components/ui/ModalSheet";
+import {
+  KpiGridSkeleton,
+  ListRowsSkeleton,
+  Skeleton,
+} from "@/components/ui/Skeleton";
 import { useAuth } from "@/context/AuthContext";
 import { useDueCollection } from "@/context/DueCollectionContext";
 import { getTodayISODate } from "@/lib/alerts";
@@ -233,7 +237,6 @@ export default function DashboardPage() {
     ? getBusinessTypeLabel(shop.businessType, shop.customBusinessType)
     : "Shop";
 
-  // Build available years for Month/Year selector
   const yearOptions = useMemo(() => {
     const currentYear = new Date().getFullYear();
     const years = new Set<number>([
@@ -340,44 +343,40 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
-        {/* Top Header + View Toggle & Period Picker */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-6">
+      <div className="space-y-5 sm:space-y-6">
+        {/* Hero Summary Strip + View Toggle & Period Picker */}
+        <section className="ql-card rounded-3xl p-4 sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             {/* Shop Identity */}
             <div className="flex items-center gap-3.5">
               {shop?.logoBase64 || shop?.logoUrl ? (
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1 sm:h-14 sm:w-14">
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-1 shadow-2xs sm:h-14 sm:w-14">
                   <Image
                     src={shop.logoBase64 || shop.logoUrl || ""}
                     alt={`${shop.name} logo`}
                     width={56}
                     height={56}
                     unoptimized
-                    className="h-full w-full object-contain"
+                    className="h-full w-full rounded-xl object-contain"
                   />
                 </div>
               ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm sm:h-14 sm:w-14">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-sm sm:h-14 sm:w-14">
                   <Store className="h-6 w-6" />
                 </div>
               )}
 
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  <h1 className="truncate font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                     {shop?.name || "Dashboard"}
                   </h1>
-                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                  <span className="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                     {businessLabel}
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                  Showing{" "}
-                  <span className="font-semibold text-slate-700">
-                    {viewMode === "daily" ? "Daily" : "Monthly"}
-                  </span>{" "}
-                  metrics for{" "}
+                  {viewMode === "daily" ? "Daily" : "Monthly"} overview ·{" "}
                   <span className="font-semibold text-emerald-700">
                     {periodLabel}
                   </span>
@@ -389,7 +388,7 @@ export default function DashboardPage() {
             <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
               {/* Segmented Switch */}
               <div
-                className="inline-flex rounded-2xl border border-slate-200 bg-slate-100/80 p-1"
+                className="inline-flex rounded-2xl border border-slate-200/80 bg-slate-100/90 p-1 select-none"
                 role="tablist"
                 aria-label="Dashboard view mode"
               >
@@ -399,13 +398,13 @@ export default function DashboardPage() {
                   aria-selected={viewMode === "daily"}
                   onClick={() => setViewMode("daily")}
                   className={cn(
-                    "flex-1 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:flex-none sm:text-sm",
+                    "ql-tap min-h-[38px] flex-1 rounded-xl px-4 py-1.5 text-xs font-semibold transition sm:flex-none sm:text-sm",
                     viewMode === "daily"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   )}
                 >
-                  Daily Dashboard
+                  Daily
                 </button>
                 <button
                   type="button"
@@ -413,13 +412,13 @@ export default function DashboardPage() {
                   aria-selected={viewMode === "monthly"}
                   onClick={() => setViewMode("monthly")}
                   className={cn(
-                    "flex-1 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:flex-none sm:text-sm",
+                    "ql-tap min-h-[38px] flex-1 rounded-xl px-4 py-1.5 text-xs font-semibold transition sm:flex-none sm:text-sm",
                     viewMode === "monthly"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   )}
                 >
-                  Monthly Dashboard
+                  Monthly
                 </button>
               </div>
 
@@ -431,7 +430,7 @@ export default function DashboardPage() {
                     onClick={() =>
                       setSelectedDate((prev) => shiftDayISO(prev, -1))
                     }
-                    className="flex h-10 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+                    className="ql-tap flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                     aria-label="Previous day"
                     title="Previous day"
                   >
@@ -447,7 +446,7 @@ export default function DashboardPage() {
                         if (e.target.value) setSelectedDate(e.target.value);
                       }}
                       aria-label="Select dashboard date"
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                     />
                   </div>
 
@@ -456,7 +455,7 @@ export default function DashboardPage() {
                     onClick={() =>
                       setSelectedDate((prev) => shiftDayISO(prev, 1))
                     }
-                    className="flex h-10 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+                    className="ql-tap flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                     aria-label="Next day"
                     title="Next day"
                   >
@@ -467,7 +466,7 @@ export default function DashboardPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedDate(todayISO)}
-                      className="h-10 rounded-xl bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      className="ql-tap h-11 rounded-xl bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                     >
                       Today
                     </button>
@@ -480,7 +479,7 @@ export default function DashboardPage() {
                     onClick={() =>
                       setSelectedMonth((prev) => shiftMonthISO(prev, -1))
                     }
-                    className="flex h-10 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+                    className="ql-tap flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                     aria-label="Previous month"
                     title="Previous month"
                   >
@@ -493,7 +492,7 @@ export default function DashboardPage() {
                       setSelectedMonth(`${selectedYearPart}-${e.target.value}`)
                     }
                     aria-label="Select month"
-                    className="h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="h-11 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   >
                     {MONTH_OPTIONS.map((m) => (
                       <option key={m.value} value={m.value}>
@@ -508,7 +507,7 @@ export default function DashboardPage() {
                       setSelectedMonth(`${e.target.value}-${selectedMonthPart}`)
                     }
                     aria-label="Select year"
-                    className="h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="h-11 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   >
                     {yearOptions.map((y) => (
                       <option key={y} value={String(y)}>
@@ -522,7 +521,7 @@ export default function DashboardPage() {
                     onClick={() =>
                       setSelectedMonth((prev) => shiftMonthISO(prev, 1))
                     }
-                    className="flex h-10 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+                    className="ql-tap flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                     aria-label="Next month"
                     title="Next month"
                   >
@@ -533,7 +532,7 @@ export default function DashboardPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedMonth(currentMonthISO)}
-                      className="h-10 rounded-xl bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      className="ql-tap h-11 rounded-xl bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                     >
                       This Month
                     </button>
@@ -544,51 +543,59 @@ export default function DashboardPage() {
           </div>
 
           {/* Quick Action Bar */}
-          <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4 sm:grid-cols-4">
-            <button
-              type="button"
-              onClick={() => setAddStockLauncherOpen(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-sm font-bold text-blue-800 shadow-2xs transition hover:border-blue-300 hover:bg-blue-100/80"
-            >
-              <PackagePlus className="h-4 w-4 shrink-0 text-blue-600" />
-              <span>+ Add Stock</span>
-            </button>
-
+          <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4 select-none sm:grid-cols-4">
             <Link
               href="/sales"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700"
+              className="ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700"
             >
-              <Plus className="h-4 w-4 shrink-0" />
-              <span>+ New Sale</span>
+              <Plus className="h-4 w-4 shrink-0 stroke-[2.5]" />
+              <span>New Sale</span>
             </Link>
 
             <button
               type="button"
-              onClick={() => openCollectDueModal()}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-sm font-bold text-emerald-800 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-100/80"
+              onClick={() => setAddStockLauncherOpen(true)}
+              className="ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-3 text-sm font-semibold text-slate-800 hover:border-sky-200 hover:bg-sky-50/60"
             >
-              <Banknote className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>Collect Due</span>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                <PackagePlus className="h-4 w-4" />
+              </span>
+              <span className="truncate">Add Stock</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openCollectDueModal()}
+              className="ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-3 text-sm font-semibold text-slate-800 hover:border-emerald-200 hover:bg-emerald-50/60"
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                <Banknote className="h-4 w-4" />
+              </span>
+              <span className="truncate">Collect Due</span>
             </button>
 
             <Link
               href="/restock"
               className={cn(
-                "inline-flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-bold shadow-2xs transition",
+                "ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-3 text-sm font-semibold transition",
                 urgentRestockCount > 0
-                  ? "border-amber-200 bg-amber-50/90 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  ? "border-amber-200 bg-amber-50/80 text-amber-900 hover:bg-amber-100/70"
+                  : "border-slate-200/90 bg-slate-50/80 text-slate-800 hover:bg-slate-100"
               )}
             >
-              <RefreshCw
+              <span
                 className={cn(
-                  "h-4 w-4 shrink-0",
-                  urgentRestockCount > 0 ? "text-amber-600" : "text-slate-500"
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                  urgentRestockCount > 0
+                    ? "bg-amber-200/70 text-amber-700"
+                    : "bg-slate-200/80 text-slate-600"
                 )}
-              />
-              <span className="truncate">Restock Low Items</span>
+              >
+                <RefreshCw className="h-4 w-4" />
+              </span>
+              <span className="truncate">Restock</span>
               {urgentRestockCount > 0 && (
-                <span className="rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                <span className="tabular-nums rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                   {urgentRestockCount}
                 </span>
               )}
@@ -597,29 +604,37 @@ export default function DashboardPage() {
         </section>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 rounded-3xl border border-slate-200/80 bg-white py-20 text-sm text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-            Syncing live shop metrics...
+          <div className="space-y-5">
+            <KpiGridSkeleton count={4} />
+            <div className="ql-card rounded-3xl p-6">
+              <Skeleton className="h-5 w-48 rounded-md" />
+              <Skeleton className="mt-4 h-64 w-full rounded-2xl" />
+            </div>
+            <ListRowsSkeleton rows={4} />
           </div>
         ) : (
           <>
             {/* Core KPI Summary Cards */}
             <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
               {/* 1. Stock Added + Live Remaining Stock Value */}
-              <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+              <div className="ql-card relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 sm:p-5">
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-sky-400/80 via-sky-500 to-sky-400/20"
+                  aria-hidden="true"
+                />
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       Stock Added ({periodShortLabel})
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-sky-200/60">
                       <Package className="h-4 w-4" />
                     </div>
                   </div>
-                  <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">
+                  <p className="tabular-nums mt-2.5 font-display text-2xl font-extrabold tracking-tight text-slate-900">
                     {formatCurrency(kpis.stockAddedCost, currency)}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="tabular-nums mt-0.5 text-xs text-slate-500">
                     +{kpis.stockAddedUnits} units across {kpis.stockAddedCount}{" "}
                     {kpis.stockAddedCount === 1 ? "entry" : "entries"}
                   </p>
@@ -628,33 +643,37 @@ export default function DashboardPage() {
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                   <div>
                     <span className="block text-[11px] font-medium text-slate-400">
-                      Live Remaining Stock Value
+                      Remaining Stock Value
                     </span>
-                    <span className="text-sm font-bold text-slate-800">
+                    <span className="tabular-nums text-sm font-bold text-slate-800">
                       {formatCurrency(kpis.remainingStockValue, currency)}
                     </span>
                   </div>
-                  <span className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">
+                  <span className="tabular-nums rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">
                     {kpis.totalInventoryUnits} units
                   </span>
                 </div>
               </div>
 
               {/* 2. Total Sales Revenue */}
-              <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+              <div className="ql-card relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 sm:p-5">
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-400/80 via-emerald-500 to-emerald-400/20"
+                  aria-hidden="true"
+                />
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       Total Sales Revenue
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/60">
                       <ReceiptText className="h-4 w-4" />
                     </div>
                   </div>
-                  <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">
+                  <p className="tabular-nums mt-2.5 font-display text-2xl font-extrabold tracking-tight text-slate-900">
                     {formatCurrency(kpis.salesRevenue, currency)}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="tabular-nums mt-0.5 text-xs text-slate-500">
                     {kpis.salesCount}{" "}
                     {kpis.salesCount === 1 ? "invoice" : "invoices"} in{" "}
                     {periodLabel}
@@ -663,26 +682,30 @@ export default function DashboardPage() {
 
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
                   <span className="text-slate-400">Cost of Goods Sold</span>
-                  <span className="font-semibold text-slate-700">
+                  <span className="tabular-nums font-semibold text-slate-700">
                     {formatCurrency(kpis.salesCost, currency)}
                   </span>
                 </div>
               </div>
 
               {/* 3. Net Profit */}
-              <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+              <div className="ql-card relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 sm:p-5">
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-teal-400/80 via-emerald-500 to-teal-400/20"
+                  aria-hidden="true"
+                />
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       Net Profit ({periodShortLabel})
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/60">
                       <TrendingUp className="h-4 w-4" />
                     </div>
                   </div>
                   <p
                     className={cn(
-                      "mt-2.5 text-2xl font-bold tracking-tight",
+                      "tabular-nums mt-2.5 font-display text-2xl font-extrabold tracking-tight",
                       kpis.netProfit >= 0
                         ? "text-emerald-700"
                         : "text-rose-600"
@@ -691,7 +714,7 @@ export default function DashboardPage() {
                     {formatCurrency(kpis.netProfit, currency)}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Computed from cost price snapshot at sale
+                    Computed from cost snapshot at sale
                   </p>
                 </div>
 
@@ -699,7 +722,7 @@ export default function DashboardPage() {
                   <span className="text-slate-400">Gross Profit Margin</span>
                   <span
                     className={cn(
-                      "rounded-lg px-2 py-0.5 font-bold",
+                      "tabular-nums rounded-lg px-2 py-0.5 font-bold",
                       kpis.profitMarginPct >= 0
                         ? "bg-emerald-50 text-emerald-700"
                         : "bg-rose-50 text-rose-700"
@@ -710,22 +733,26 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* 4. New Due Generated, Due Collected & Overall Outstanding Due */}
-              <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+              {/* 4. Total Outstanding Due */}
+              <div className="ql-card relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 sm:p-5">
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-rose-400/80 via-rose-500 to-rose-400/20"
+                  aria-hidden="true"
+                />
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       Total Outstanding Due
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-200/60">
                       <Wallet className="h-4 w-4" />
                     </div>
                   </div>
-                  <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">
+                  <p className="tabular-nums mt-2.5 font-display text-2xl font-extrabold tracking-tight text-slate-900">
                     {formatCurrency(kpis.totalOutstandingDue, currency)}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Overall across {kpis.customersWithDueCount}{" "}
+                  <p className="tabular-nums mt-0.5 text-xs text-slate-500">
+                    Across {kpis.customersWithDueCount}{" "}
                     {kpis.customersWithDueCount === 1
                       ? "customer"
                       : "customers"}
@@ -737,7 +764,7 @@ export default function DashboardPage() {
                     <span className="block text-[11px] text-slate-400">
                       New Due ({periodShortLabel})
                     </span>
-                    <span className="text-xs font-bold text-rose-600">
+                    <span className="tabular-nums text-xs font-bold text-rose-600">
                       {formatCurrency(kpis.newDueGenerated, currency)}
                     </span>
                   </div>
@@ -745,7 +772,7 @@ export default function DashboardPage() {
                     <span className="block text-[11px] text-slate-400">
                       Collected ({periodShortLabel})
                     </span>
-                    <span className="text-xs font-bold text-emerald-700">
+                    <span className="tabular-nums text-xs font-bold text-emerald-700">
                       {formatCurrency(kpis.dueCollected, currency)}
                     </span>
                   </div>
@@ -759,10 +786,8 @@ export default function DashboardPage() {
               <Link
                 href="/restock"
                 className={cn(
-                  "group block rounded-3xl border p-4 shadow-xs transition sm:p-5",
-                  urgentRestockCount > 0
-                    ? "border-amber-200/90 bg-white hover:border-amber-300 hover:shadow-sm"
-                    : "border-slate-200/80 bg-white hover:border-emerald-300"
+                  "ql-card-interactive group block rounded-3xl p-4 sm:p-5",
+                  urgentRestockCount > 0 && "border-amber-200/90"
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -781,12 +806,12 @@ export default function DashboardPage() {
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-bold text-slate-900">
+                        <h2 className="font-display text-sm font-bold text-slate-900">
                           Low Stock / Out of Stock
                         </h2>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[11px] font-bold",
+                            "tabular-nums rounded-full px-2 py-0.5 text-[11px] font-bold",
                             urgentRestockCount > 0
                               ? "bg-amber-100 text-amber-800"
                               : "bg-emerald-50 text-emerald-700"
@@ -810,23 +835,28 @@ export default function DashboardPage() {
                 </div>
 
                 {alerts.lowStockItems.length > 0 && (
-                  <div className="mt-3.5 divide-y divide-slate-100 rounded-2xl border border-slate-100 bg-slate-50/60">
+                  <div className="mt-3.5 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50/70">
                     {alerts.lowStockItems.slice(0, 5).map(({ product, stock }) => (
                       <div
                         key={product.id}
-                        className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                        className={cn(
+                          "flex items-center justify-between gap-3 border-l-[3px] px-3.5 py-2.5 text-xs",
+                          stock.status === "out_of_stock"
+                            ? "border-l-rose-500"
+                            : "border-l-amber-500"
+                        )}
                       >
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-slate-800">
                             {product.name}
                           </p>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="tabular-nums text-[11px] text-slate-400">
                             {product.categoryName || "Uncategorized"} · Min{" "}
                             {product.lowStockThreshold}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          <span className="font-bold text-slate-800">
+                          <span className="tabular-nums font-bold text-slate-800">
                             {product.quantity} left
                           </span>
                           <span
@@ -850,10 +880,8 @@ export default function DashboardPage() {
               <Link
                 href="/inventory?filter=expiring"
                 className={cn(
-                  "group block rounded-3xl border p-4 shadow-xs transition sm:p-5",
-                  urgentExpiryCount > 0
-                    ? "border-rose-200/80 bg-white hover:border-rose-300 hover:shadow-sm"
-                    : "border-slate-200/80 bg-white hover:border-emerald-300"
+                  "ql-card-interactive group block rounded-3xl p-4 sm:p-5",
+                  urgentExpiryCount > 0 && "border-rose-200/80"
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -872,12 +900,12 @@ export default function DashboardPage() {
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-bold text-slate-900">
+                        <h2 className="font-display text-sm font-bold text-slate-900">
                           Expiring Soon / Expired
                         </h2>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[11px] font-bold",
+                            "tabular-nums rounded-full px-2 py-0.5 text-[11px] font-bold",
                             alerts.expiredCount > 0
                               ? "bg-rose-100 text-rose-700"
                               : urgentExpiryCount > 0
@@ -903,7 +931,7 @@ export default function DashboardPage() {
                 </div>
 
                 {alerts.expiringItems.length > 0 && (
-                  <div className="mt-3.5 divide-y divide-slate-100 rounded-2xl border border-slate-100 bg-slate-50/60">
+                  <div className="mt-3.5 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50/70">
                     {alerts.expiringItems
                       .slice(0, 5)
                       .map(({ product, expiry }) => {
@@ -918,20 +946,25 @@ export default function DashboardPage() {
                         return (
                           <div
                             key={product.id}
-                            className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                            className={cn(
+                              "flex items-center justify-between gap-3 border-l-[3px] px-3.5 py-2.5 text-xs",
+                              expiry.status === "expired"
+                                ? "border-l-rose-500"
+                                : "border-l-amber-500"
+                            )}
                           >
                             <div className="min-w-0">
                               <p className="truncate font-semibold text-slate-800">
                                 {product.name}
                               </p>
-                              <p className="text-[11px] text-slate-400">
+                              <p className="tabular-nums text-[11px] text-slate-400">
                                 Exp {formatDisplayDate(product.expiryDate)} ·{" "}
                                 {product.quantity} in stock
                               </p>
                             </div>
                             <span
                               className={cn(
-                                "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold",
+                                "tabular-nums shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold",
                                 expiry.status === "expired"
                                   ? "bg-rose-100 text-rose-700"
                                   : "bg-amber-100 text-amber-800"
@@ -947,7 +980,7 @@ export default function DashboardPage() {
               </Link>
             </section>
 
-            {/* Primary Analytics Chart (Monthly Bar/Area OR Daily Category Breakdown) */}
+            {/* Primary Analytics Chart */}
             {viewMode === "monthly" ? (
               <MonthlyPerformanceChart
                 data={monthlyChartData}
@@ -993,7 +1026,7 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* New Product Modal (from + Add Stock) */}
+      {/* New Product Modal */}
       {shop && newProductModalOpen && (
         <ProductFormModal
           key="dashboard-new-product"
@@ -1007,7 +1040,7 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* Quick Restock Modal (from + Add Stock) */}
+      {/* Quick Restock Modal */}
       {shop && restockProduct && (
         <RestockModal
           key={restockProduct.id}
@@ -1019,61 +1052,40 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* Quick Edit Sale Modal (Admin / Super Admin) */}
+      {/* Quick Edit Sale Modal */}
       {shop && user && editingSale && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-          onClick={() => setEditingSale(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dashboard-edit-sale-title"
+        <ModalSheet
+          open={Boolean(editingSale)}
+          onClose={() => setEditingSale(null)}
+          maxWidthClass="sm:max-w-6xl"
+          title={
+            <span>
+              Edit Sale ·{" "}
+              <span className="font-mono text-emerald-700">
+                {editingSale.invoiceNumber}
+              </span>
+            </span>
+          }
+          subtitle="Inventory stock and customer due balances recalculate atomically upon saving."
+          className="bg-[#f6f8fa]"
         >
-          <div
-            className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-t-3xl bg-slate-50 shadow-xl sm:rounded-3xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
-              <div>
-                <h2
-                  id="dashboard-edit-sale-title"
-                  className="text-base font-bold text-slate-900"
-                >
-                  Edit Sale · {editingSale.invoiceNumber}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Inventory stock and customer due balances recalculate
-                  atomically upon saving.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingSale(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                aria-label="Close edit sale modal"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-              <SaleFormPanel
-                key={editingSale.id}
-                shopId={shop.id}
-                userId={user.uid}
-                userDisplayName={user.displayName ?? user.email ?? undefined}
-                currency={currency}
-                products={products}
-                categories={categories}
-                customers={customers}
-                editingSale={editingSale}
-                onSaved={() => setEditingSale(null)}
-                onCancelEdit={() => setEditingSale(null)}
-              />
-            </div>
-          </div>
-        </div>
+          <SaleFormPanel
+            key={editingSale.id}
+            shopId={shop.id}
+            userId={user.uid}
+            userDisplayName={user.displayName ?? user.email ?? undefined}
+            currency={currency}
+            products={products}
+            categories={categories}
+            customers={customers}
+            editingSale={editingSale}
+            onSaved={() => setEditingSale(null)}
+            onCancelEdit={() => setEditingSale(null)}
+          />
+        </ModalSheet>
       )}
 
-      {/* Quick Edit Stock-In Entry Modal (Admin / Super Admin) */}
+      {/* Quick Edit Stock-In Entry Modal */}
       {shop && editingStockEntry && (
         <EditStockEntryModal
           key={editingStockEntry.id}
@@ -1084,7 +1096,7 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* Quick Edit Due Payment Modal (Admin / Super Admin) */}
+      {/* Quick Edit Due Payment Modal */}
       {shop && editingDuePayment && (
         <EditDuePaymentModal
           key={editingDuePayment.id}

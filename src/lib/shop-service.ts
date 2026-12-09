@@ -3,13 +3,19 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromCache,
   getDocs,
+  getDocsFromCache,
   limit,
   query,
   setDoc,
   updateDoc,
   where,
   writeBatch,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Query,
+  type QuerySnapshot,
 } from "firebase/firestore";
 import { getFirebaseDb } from "@/lib/firebase";
 import type {
@@ -19,6 +25,74 @@ import type {
   ShopMember,
   UserProfile,
 } from "@/types";
+
+const FIRESTORE_READ_TIMEOUT_MS = 8000;
+
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  timeoutMessage: string
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+async function getDocWithCacheFallback<T>(
+  ref: DocumentReference<T>,
+  timeoutMs = FIRESTORE_READ_TIMEOUT_MS
+): Promise<DocumentSnapshot<T>> {
+  try {
+    return await withTimeout(
+      getDoc(ref),
+      timeoutMs,
+      "Connection timed out while loading your account. Please check your internet and try again."
+    );
+  } catch (err) {
+    try {
+      const cached = await getDocFromCache(ref);
+      if (cached.exists()) {
+        return cached;
+      }
+    } catch {
+      // Cache miss or persistence unavailable
+    }
+    throw err;
+  }
+}
+
+async function getDocsWithCacheFallback<T>(
+  q: Query<T>,
+  timeoutMs = FIRESTORE_READ_TIMEOUT_MS
+): Promise<QuerySnapshot<T>> {
+  try {
+    return await withTimeout(
+      getDocs(q),
+      timeoutMs,
+      "Connection timed out while loading your shop. Please check your internet and try again."
+    );
+  } catch (err) {
+    try {
+      const cached = await getDocsFromCache(q);
+      if (!cached.empty) {
+        return cached;
+      }
+    } catch {
+      // Cache miss or persistence unavailable
+    }
+    throw err;
+  }
+}
 
 export const BUSINESS_TYPE_OPTIONS: Array<{
   value: BusinessType;
@@ -77,29 +151,24 @@ export const shopPaths = {
 
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const db = getFirebaseDb();
-  const snap = await getDoc(doc(db, "users", uid));
+  const snap = await getDocWithCacheFallback(doc(db, "users", uid));
   if (!snap.exists()) return null;
   return snap.data() as UserProfile;
 }
 
-export async function ensureUserProfile(
-  uid: string,
-  email: string,
-  displayName?: string
-): Promise<UserProfile> {
+export async function createInitialUserProfile(params: {
+  uid: string;
+  email: string;
+  displayName?: string;
+}): Promise<UserProfile> {
   const db = getFirebaseDb();
-  const userRef = doc(db, "users", uid);
-  const snap = await getDoc(userRef);
-
-  if (snap.exists()) {
-    return snap.data() as UserProfile;
-  }
-
+  const userRef = doc(db, "users", params.uid);
   const now = new Date().toISOString();
+  const trimmedName = params.displayName?.trim().slice(0, 100);
   const profile: UserProfile = {
-    uid,
-    email,
-    ...(displayName ? { displayName } : {}),
+    uid: params.uid,
+    email: params.email,
+    ...(trimmedName ? { displayName: trimmedName } : {}),
     shopIds: [],
     createdAt: now,
     updatedAt: now,
@@ -109,9 +178,25 @@ export async function ensureUserProfile(
   return profile;
 }
 
+export async function ensureUserProfile(
+  uid: string,
+  email: string,
+  displayName?: string
+): Promise<UserProfile> {
+  const db = getFirebaseDb();
+  const userRef = doc(db, "users", uid);
+  const snap = await getDocWithCacheFallback(userRef);
+
+  if (snap.exists()) {
+    return snap.data() as UserProfile;
+  }
+
+  return createInitialUserProfile({ uid, email, displayName });
+}
+
 export async function getShopById(shopId: string): Promise<Shop | null> {
   const db = getFirebaseDb();
-  const snap = await getDoc(doc(db, "shops", shopId));
+  const snap = await getDocWithCacheFallback(doc(db, "shops", shopId));
   if (!snap.exists()) return null;
   return snap.data() as Shop;
 }
@@ -159,7 +244,9 @@ export async function getShopMember(
   shop?: Shop | null
 ): Promise<ShopMember | null> {
   const db = getFirebaseDb();
-  const snap = await getDoc(doc(db, shopPaths.member(shopId, uid)));
+  const snap = await getDocWithCacheFallback(
+    doc(db, shopPaths.member(shopId, uid))
+  );
   if (!snap.exists()) return null;
   return normalizeMemberRecord(snap.data() as Record<string, unknown>, shop);
 }
@@ -174,25 +261,34 @@ export async function syncLegacyOwnerMembership(params: {
   uid: string;
   email: string;
   displayName?: string;
+  existingMemberRaw?: Record<string, unknown>;
+  existingProfile?: UserProfile | null;
 }): Promise<ShopMember | null> {
   const db = getFirebaseDb();
-  const { shop, uid, email, displayName } = params;
+  const { shop, uid, email, displayName, existingMemberRaw, existingProfile } =
+    params;
   const memberRef = doc(db, shopPaths.member(shop.id, uid));
-  const memberSnap = await getDoc(memberRef);
 
-  if (!memberSnap.exists()) {
-    return null;
+  let raw = existingMemberRaw;
+  if (!raw) {
+    const memberSnap = await getDocWithCacheFallback(memberRef);
+    if (!memberSnap.exists()) {
+      return null;
+    }
+    raw = memberSnap.data() as Record<string, unknown>;
   }
 
-  const raw = memberSnap.data() as Record<string, unknown>;
   const rawRole = raw.role as string | undefined;
   const isOwner = shop.ownerId === uid;
   const normalized = normalizeMemberRecord(raw, shop);
 
-  const userSnap = await getDoc(doc(db, "users", uid));
-  const userData = userSnap.exists()
-    ? (userSnap.data() as Partial<UserProfile>)
-    : undefined;
+  let userData: Partial<UserProfile> | undefined = existingProfile ?? undefined;
+  if (!userData) {
+    const userSnap = await getDocWithCacheFallback(doc(db, "users", uid));
+    userData = userSnap.exists()
+      ? (userSnap.data() as Partial<UserProfile>)
+      : undefined;
+  }
 
   const needsMigration =
     rawRole === "owner" ||
@@ -203,7 +299,7 @@ export async function syncLegacyOwnerMembership(params: {
   if (needsMigration && isOwner) {
     let memberCount = 1;
     try {
-      const membersSnap = await getDocs(
+      const membersSnap = await getDocsWithCacheFallback(
         collection(db, shopPaths.members(shop.id))
       );
       memberCount = membersSnap.size;
@@ -251,22 +347,49 @@ export async function syncLegacyOwnerMembership(params: {
   return normalized;
 }
 
-export async function getPrimaryShopForUser(uid: string): Promise<Shop | null> {
-  const db = getFirebaseDb();
-  const profile = await getUserProfile(uid);
+export async function getPrimaryShopForUser(
+  uid: string,
+  existingProfile?: UserProfile | null
+): Promise<Shop | null> {
+  const result = await resolvePrimaryShopAndMember(uid, existingProfile);
+  return result?.shop ?? null;
+}
 
-  const candidateShopIds = [
-    profile?.shopId,
-    profile?.defaultShopId,
-    ...(profile?.shopIds ?? []),
-  ].filter((id): id is string => Boolean(id));
+async function resolvePrimaryShopAndMember(
+  uid: string,
+  existingProfile?: UserProfile | null
+): Promise<{
+  shop: Shop;
+  memberRaw: Record<string, unknown> | null;
+  member: ShopMember | null;
+} | null> {
+  const db = getFirebaseDb();
+  const profile =
+    existingProfile !== undefined ? existingProfile : await getUserProfile(uid);
+
+  const candidateShopIds = Array.from(
+    new Set(
+      [
+        profile?.shopId,
+        profile?.defaultShopId,
+        ...(profile?.shopIds ?? []),
+      ].filter((id): id is string => Boolean(id))
+    )
+  );
 
   for (const candidateId of candidateShopIds) {
-    const shop = await getShopById(candidateId);
-    if (!shop) continue;
-    const member = await getShopMember(shop.id, uid, shop);
-    if (member && member.status === "active") {
-      return shop;
+    const [shopSnap, memberSnap] = await Promise.all([
+      getDocWithCacheFallback(doc(db, "shops", candidateId)),
+      getDocWithCacheFallback(doc(db, shopPaths.member(candidateId, uid))),
+    ]);
+
+    if (!shopSnap.exists() || !memberSnap.exists()) continue;
+
+    const shop = shopSnap.data() as Shop;
+    const memberRaw = memberSnap.data() as Record<string, unknown>;
+    const member = normalizeMemberRecord(memberRaw, shop);
+    if (member.status === "active") {
+      return { shop, memberRaw, member };
     }
   }
 
@@ -276,12 +399,53 @@ export async function getPrimaryShopForUser(uid: string): Promise<Shop | null> {
     where("ownerId", "==", uid),
     limit(1)
   );
-  const querySnap = await getDocs(shopsQuery);
+  const querySnap = await getDocsWithCacheFallback(shopsQuery);
   if (!querySnap.empty) {
-    return querySnap.docs[0].data() as Shop;
+    const shop = querySnap.docs[0].data() as Shop;
+    const memberSnap = await getDocWithCacheFallback(
+      doc(db, shopPaths.member(shop.id, uid))
+    );
+    const memberRaw = memberSnap.exists()
+      ? (memberSnap.data() as Record<string, unknown>)
+      : null;
+    const member = memberRaw ? normalizeMemberRecord(memberRaw, shop) : null;
+    return { shop, memberRaw, member };
   }
 
   return null;
+}
+
+export async function resolveUserShopContext(params: {
+  uid: string;
+  email: string;
+  displayName?: string;
+}): Promise<{
+  profile: UserProfile;
+  shop: Shop | null;
+  member: ShopMember | null;
+}> {
+  const { uid, email, displayName } = params;
+  const profile = await ensureUserProfile(uid, email, displayName);
+  const resolved = await resolvePrimaryShopAndMember(uid, profile);
+
+  if (!resolved) {
+    return { profile, shop: null, member: null };
+  }
+
+  const syncedMember = await syncLegacyOwnerMembership({
+    shop: resolved.shop,
+    uid,
+    email,
+    displayName,
+    existingMemberRaw: resolved.memberRaw ?? undefined,
+    existingProfile: profile,
+  });
+
+  return {
+    profile,
+    shop: resolved.shop,
+    member: syncedMember ?? resolved.member,
+  };
 }
 
 export interface CreateShopInput {
@@ -332,6 +496,9 @@ export async function createShopForUser(input: CreateShopInput): Promise<Shop> {
 
   const userRef = doc(db, "users", input.uid);
   const memberRef = doc(db, shopPaths.members(shopId), input.uid);
+  const existingUserSnap = await getDocWithCacheFallback(userRef).catch(
+    () => null
+  );
 
   const batch = writeBatch(db);
   batch.set(shopRef, shop);
@@ -346,6 +513,7 @@ export async function createShopForUser(input: CreateShopInput): Promise<Shop> {
       role: "admin",
       defaultShopId: shopId,
       shopIds: arrayUnion(shopId),
+      ...(!existingUserSnap?.exists() ? { createdAt: now } : {}),
       updatedAt: now,
     },
     { merge: true }

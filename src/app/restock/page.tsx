@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   History,
-  Loader2,
   PackageCheck,
   PackageX,
   RefreshCw,
@@ -18,6 +17,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { AlertBadges } from "@/components/inventory/AlertBadges";
 import { RestockModal } from "@/components/inventory/RestockModal";
 import { StockHistoryList } from "@/components/inventory/StockHistoryList";
+import { ListRowsSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/context/AuthContext";
 import { getProductAlerts, getUrgentRestockProducts } from "@/lib/alerts";
 import {
@@ -148,17 +148,17 @@ export default function RestockPage() {
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900">
               Restock Center
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-0.5 text-sm text-slate-500">
               Out-of-stock and low-stock items prioritized by urgency.
             </p>
           </div>
 
           <Link
             href="/inventory"
-            className="inline-flex items-center justify-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 sm:self-center"
+            className="ql-tap inline-flex min-h-[44px] items-center justify-center gap-1.5 self-start rounded-xl border border-slate-200/90 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:self-center"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Inventory
@@ -167,16 +167,16 @@ export default function RestockPage() {
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-4 shadow-xs">
+          <div className="ql-card rounded-2xl border-rose-200/80 bg-rose-50/40 p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-rose-800">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
                 Out of Stock (Critical)
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
                 <PackageX className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-rose-950">
+            <p className="tabular-nums mt-2 font-display text-2xl font-extrabold text-rose-950">
               {outOfStockCount}
             </p>
             <p className="mt-0.5 text-xs text-rose-700/80">
@@ -184,16 +184,16 @@ export default function RestockPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 shadow-xs">
+          <div className="ql-card rounded-2xl border-amber-200/80 bg-amber-50/40 p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-amber-800">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
                 Low Stock Warning
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-amber-950">
+            <p className="tabular-nums mt-2 font-display text-2xl font-extrabold text-amber-950">
               {lowStockCount}
             </p>
             <p className="mt-0.5 text-xs text-amber-800/80">
@@ -201,52 +201,52 @@ export default function RestockPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Logged Restocks
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                 <RefreshCw className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
+            <p className="tabular-nums mt-2 font-display text-2xl font-extrabold text-slate-900">
               {restockHistoryEntries.length}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="tabular-nums mt-0.5 text-xs text-slate-400">
               Total spend: {formatCurrency(totalRestockSpend, currency)}
             </p>
           </div>
         </div>
 
         {/* View Toggle + Filters */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-4">
-          <div className="flex items-center gap-1.5">
+        <div className="ql-card flex flex-col gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+          <div className="flex items-center gap-1.5 select-none">
             <button
               type="button"
               onClick={() => setActiveView("queue")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm",
+                "ql-tap inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm",
                 activeView === "queue"
-                  ? "bg-slate-900 text-white"
+                  ? "bg-slate-900 text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
               )}
             >
               <PackageCheck className="h-4 w-4" />
-              Restock Queue ({urgentProducts.length})
+              Queue <span className="tabular-nums">({urgentProducts.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveView("history")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm",
+                "ql-tap inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm",
                 activeView === "history"
-                  ? "bg-slate-900 text-white"
+                  ? "bg-slate-900 text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
               )}
             >
               <History className="h-4 w-4" />
-              Restock History ({restockHistoryEntries.length})
+              History <span className="tabular-nums">({restockHistoryEntries.length})</span>
             </button>
           </div>
 
@@ -281,10 +281,7 @@ export default function RestockPage() {
 
         {/* Content */}
         {loading ? (
-          <div className="flex items-center justify-center gap-2 rounded-3xl border border-slate-200/80 bg-white py-16 text-sm text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-            Checking inventory levels...
-          </div>
+          <ListRowsSkeleton rows={5} />
         ) : activeView === "history" ? (
           <StockHistoryList
             entries={restockHistoryEntries}
@@ -415,7 +412,7 @@ export default function RestockPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedProduct(product)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 sm:w-auto"
+                      className="ql-tap inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 sm:w-auto"
                     >
                       <PackageCheck className="h-4 w-4" />
                       Restock

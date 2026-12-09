@@ -271,19 +271,19 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
   ).length;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900">
               Team &amp; Admin Panel
             </h1>
             <RoleBadge role={role} />
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-slate-500">
             Manage shop admins, invite codes, and role-based access for{" "}
-            <span className="font-medium text-slate-700">{shop.name}</span>.
+            <span className="font-semibold text-slate-700">{shop.name}</span>.
           </p>
         </div>
         <SettingsNav />

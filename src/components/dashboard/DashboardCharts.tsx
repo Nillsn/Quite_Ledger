@@ -42,15 +42,17 @@ function MonthlyTooltip({ active, payload, currency }: CustomTooltipProps) {
   if (!point) return null;
 
   return (
-    <div className="min-w-[180px] rounded-2xl border border-slate-200 bg-white/95 p-3 text-xs shadow-lg backdrop-blur-xs">
-      <div className="mb-2 flex items-center justify-between gap-3 border-b border-slate-100 pb-1.5">
-        <span className="font-bold text-slate-900">{point.label}</span>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+    <div className="min-w-[196px] rounded-2xl border border-slate-900/10 bg-white/95 p-3.5 text-xs shadow-xl backdrop-blur-md">
+      <div className="mb-2 flex items-center justify-between gap-3 border-b border-slate-100 pb-2">
+        <span className="font-display font-bold text-slate-900">
+          {point.label}
+        </span>
+        <span className="tabular-nums rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
           {point.invoiceCount}{" "}
           {point.invoiceCount === 1 ? "invoice" : "invoices"}
         </span>
       </div>
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         {payload.map((entry) => (
           <div
             key={String(entry.dataKey ?? entry.name)}
@@ -63,7 +65,7 @@ function MonthlyTooltip({ active, payload, currency }: CustomTooltipProps) {
               />
               {entry.name}
             </span>
-            <span className="font-semibold text-slate-900">
+            <span className="tabular-nums font-bold text-slate-900">
               {formatCurrency(Number(entry.value ?? 0), currency)}
             </span>
           </div>
@@ -79,18 +81,20 @@ function CategoryTooltip({ active, payload, currency }: CustomTooltipProps) {
   if (!point) return null;
 
   return (
-    <div className="min-w-[180px] rounded-2xl border border-slate-200 bg-white/95 p-3 text-xs shadow-lg backdrop-blur-xs">
-      <div className="mb-2 flex items-center gap-2 border-b border-slate-100 pb-1.5">
+    <div className="min-w-[196px] rounded-2xl border border-slate-900/10 bg-white/95 p-3.5 text-xs shadow-xl backdrop-blur-md">
+      <div className="mb-2 flex items-center gap-2 border-b border-slate-100 pb-2">
         <span
           className="h-2.5 w-2.5 rounded-full"
           style={{ backgroundColor: point.color }}
         />
-        <span className="font-bold text-slate-900">{point.categoryName}</span>
+        <span className="font-display font-bold text-slate-900">
+          {point.categoryName}
+        </span>
       </div>
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-4">
           <span className="text-slate-500">Revenue</span>
-          <span className="font-bold text-slate-900">
+          <span className="tabular-nums font-bold text-slate-900">
             {formatCurrency(point.revenue, currency)}
           </span>
         </div>
@@ -98,7 +102,7 @@ function CategoryTooltip({ active, payload, currency }: CustomTooltipProps) {
           <span className="text-slate-500">Net Profit</span>
           <span
             className={cn(
-              "font-semibold",
+              "tabular-nums font-bold",
               point.profit >= 0 ? "text-emerald-700" : "text-rose-600"
             )}
           >
@@ -107,11 +111,15 @@ function CategoryTooltip({ active, payload, currency }: CustomTooltipProps) {
         </div>
         <div className="flex items-center justify-between gap-4">
           <span className="text-slate-500">Units Sold</span>
-          <span className="font-medium text-slate-800">{point.units}</span>
+          <span className="tabular-nums font-semibold text-slate-800">
+            {point.units}
+          </span>
         </div>
         <div className="flex items-center justify-between gap-4">
           <span className="text-slate-500">Share</span>
-          <span className="font-semibold text-slate-700">{point.sharePct}%</span>
+          <span className="tabular-nums font-semibold text-slate-700">
+            {point.sharePct}%
+          </span>
         </div>
       </div>
     </div>
@@ -147,25 +155,26 @@ export function MonthlyPerformanceChart({
   );
 
   return (
-    <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-6">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="ql-card rounded-3xl p-4 sm:p-6">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70">
               <TrendingUp className="h-4 w-4" />
             </div>
-            <h2 className="text-base font-bold text-slate-900">
-              Daily Sales, Profit &amp; Due · {monthLabel}
-            </h2>
+            <div>
+              <h2 className="font-display text-base font-bold tracking-tight text-slate-900">
+                Daily Sales, Profit &amp; Due · {monthLabel}
+              </h2>
+              <p className="text-xs text-slate-500">
+                Day-by-day comparison of revenue, net profit, and credit due.
+              </p>
+            </div>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Day-by-day comparison of sales revenue, net profit, and new credit
-            due generated across the month.
-          </p>
         </div>
 
         <div
-          className="inline-flex self-start rounded-xl border border-slate-200 bg-slate-50 p-1 sm:self-auto"
+          className="inline-flex self-start rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 select-none sm:self-auto"
           role="group"
           aria-label="Chart visualization type"
         >
@@ -173,7 +182,7 @@ export function MonthlyPerformanceChart({
             type="button"
             onClick={() => setChartType("bar")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+              "ql-tap inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition",
               chartType === "bar"
                 ? "bg-white text-slate-900 shadow-2xs"
                 : "text-slate-500 hover:text-slate-800"
@@ -186,7 +195,7 @@ export function MonthlyPerformanceChart({
             type="button"
             onClick={() => setChartType("area")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+              "ql-tap inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition",
               chartType === "area"
                 ? "bg-white text-slate-900 shadow-2xs"
                 : "text-slate-500 hover:text-slate-800"
@@ -210,7 +219,7 @@ export function MonthlyPerformanceChart({
           </p>
           <Link
             href="/sales"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            className="ql-tap mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
           >
             <Plus className="h-3.5 w-3.5" />
             New Sale
@@ -225,49 +234,51 @@ export function MonthlyPerformanceChart({
                 margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
               >
                 <CartesianGrid
-                  strokeDasharray="3 3"
+                  strokeDasharray="4 4"
                   vertical={false}
                   stroke="#e2e8f0"
                 />
                 <XAxis
                   dataKey="day"
-                  tick={{ fontSize: 11, fill: "#64748b" }}
-                  axisLine={{ stroke: "#cbd5e1" }}
+                  tick={{ fontSize: 11, fill: "#64748b", fontWeight: 500 }}
+                  axisLine={{ stroke: "#e2e8f0" }}
                   tickLine={false}
                   interval="preserveStartEnd"
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  tick={{ fontSize: 11, fill: "#64748b", fontWeight: 500 }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={formatCompactAxisValue}
                 />
                 <Tooltip
-                  cursor={{ fill: "rgba(241, 245, 249, 0.7)" }}
+                  cursor={{ fill: "rgba(241, 245, 249, 0.75)" }}
                   content={<MonthlyTooltip currency={currency} />}
                 />
                 <Legend
-                  wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }}
+                  wrapperStyle={{ fontSize: "12px", paddingTop: "10px" }}
+                  iconType="circle"
+                  iconSize={8}
                 />
                 <Bar
                   dataKey="sales"
                   name="Sales Revenue"
                   fill="#059669"
-                  radius={[4, 4, 0, 0]}
+                  radius={[6, 6, 0, 0]}
                   maxBarSize={18}
                 />
                 <Bar
                   dataKey="netProfit"
                   name="Net Profit"
                   fill="#0284c7"
-                  radius={[4, 4, 0, 0]}
+                  radius={[6, 6, 0, 0]}
                   maxBarSize={18}
                 />
                 <Bar
                   dataKey="due"
                   name="New Due"
                   fill="#e11d48"
-                  radius={[4, 4, 0, 0]}
+                  radius={[6, 6, 0, 0]}
                   maxBarSize={18}
                 />
               </BarChart>
@@ -278,46 +289,48 @@ export function MonthlyPerformanceChart({
               >
                 <defs>
                   <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#059669" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
                   </linearGradient>
                   <linearGradient id="profitFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0284c7" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#0284c7" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#0284c7" stopOpacity={0.26} />
+                    <stop offset="95%" stopColor="#0284c7" stopOpacity={0.01} />
                   </linearGradient>
                   <linearGradient id="dueFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#e11d48" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#e11d48" stopOpacity={0.02} />
+                    <stop offset="95%" stopColor="#e11d48" stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
-                  strokeDasharray="3 3"
+                  strokeDasharray="4 4"
                   vertical={false}
                   stroke="#e2e8f0"
                 />
                 <XAxis
                   dataKey="day"
-                  tick={{ fontSize: 11, fill: "#64748b" }}
-                  axisLine={{ stroke: "#cbd5e1" }}
+                  tick={{ fontSize: 11, fill: "#64748b", fontWeight: 500 }}
+                  axisLine={{ stroke: "#e2e8f0" }}
                   tickLine={false}
                   interval="preserveStartEnd"
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  tick={{ fontSize: 11, fill: "#64748b", fontWeight: 500 }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={formatCompactAxisValue}
                 />
                 <Tooltip content={<MonthlyTooltip currency={currency} />} />
                 <Legend
-                  wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }}
+                  wrapperStyle={{ fontSize: "12px", paddingTop: "10px" }}
+                  iconType="circle"
+                  iconSize={8}
                 />
                 <Area
                   type="monotone"
                   dataKey="sales"
                   name="Sales Revenue"
                   stroke="#059669"
-                  strokeWidth={2}
+                  strokeWidth={2.25}
                   fill="url(#salesFill)"
                 />
                 <Area
@@ -325,7 +338,7 @@ export function MonthlyPerformanceChart({
                   dataKey="netProfit"
                   name="Net Profit"
                   stroke="#0284c7"
-                  strokeWidth={2}
+                  strokeWidth={2.25}
                   fill="url(#profitFill)"
                 />
                 <Area
@@ -333,7 +346,7 @@ export function MonthlyPerformanceChart({
                   dataKey="due"
                   name="New Due"
                   stroke="#e11d48"
-                  strokeWidth={2}
+                  strokeWidth={2.25}
                   fill="url(#dueFill)"
                 />
               </AreaChart>
@@ -359,21 +372,21 @@ export function DailyCategoryChart({
   const formattedDate = formatDisplayDate(selectedDate);
 
   return (
-    <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-6">
-      <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <PieChart className="h-4 w-4" />
-            </div>
-            <h2 className="text-base font-bold text-slate-900">
+    <section className="ql-card rounded-3xl p-4 sm:p-6">
+      <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-sky-200/70">
+            <PieChart className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold tracking-tight text-slate-900">
               Category-wise Sales Breakdown · {formattedDate}
             </h2>
+            <p className="text-xs text-slate-500">
+              Revenue and net profit split by product category for the selected
+              day.
+            </p>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Revenue and net profit split by product category for the selected
-            day.
-          </p>
         </div>
       </div>
 
@@ -389,7 +402,7 @@ export function DailyCategoryChart({
           </p>
           <Link
             href="/sales"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            className="ql-tap mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
           >
             <Plus className="h-3.5 w-3.5" />
             New Sale
@@ -405,14 +418,14 @@ export function DailyCategoryChart({
                 margin={{ top: 4, right: 16, left: 8, bottom: 0 }}
               >
                 <CartesianGrid
-                  strokeDasharray="3 3"
+                  strokeDasharray="4 4"
                   horizontal={false}
                   stroke="#e2e8f0"
                 />
                 <XAxis
                   type="number"
                   tick={{ fontSize: 11, fill: "#64748b" }}
-                  axisLine={{ stroke: "#cbd5e1" }}
+                  axisLine={{ stroke: "#e2e8f0" }}
                   tickLine={false}
                   tickFormatter={formatCompactAxisValue}
                 />
@@ -420,19 +433,19 @@ export function DailyCategoryChart({
                   type="category"
                   dataKey="categoryName"
                   width={110}
-                  tick={{ fontSize: 11, fill: "#334155", fontWeight: 500 }}
+                  tick={{ fontSize: 11, fill: "#334155", fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: "rgba(241, 245, 249, 0.7)" }}
+                  cursor={{ fill: "rgba(241, 245, 249, 0.75)" }}
                   content={<CategoryTooltip currency={currency} />}
                 />
                 <Bar
                   dataKey="revenue"
                   name="Sales Revenue"
-                  radius={[0, 6, 6, 0]}
-                  maxBarSize={28}
+                  radius={[0, 8, 8, 0]}
+                  maxBarSize={26}
                 >
                   {data.map((entry) => (
                     <Cell key={entry.categoryId} fill={entry.color} />
@@ -446,7 +459,7 @@ export function DailyCategoryChart({
             {data.map((cat) => (
               <div
                 key={`${cat.categoryId}-${cat.categoryName}`}
-                className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3"
+                className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
@@ -458,7 +471,7 @@ export function DailyCategoryChart({
                       {cat.categoryName}
                     </span>
                   </div>
-                  <span className="shrink-0 text-xs font-bold text-slate-900">
+                  <span className="tabular-nums shrink-0 text-xs font-bold text-slate-900">
                     {formatCurrency(cat.revenue, currency)}
                   </span>
                 </div>
@@ -473,14 +486,14 @@ export function DailyCategoryChart({
                   />
                 </div>
 
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
-                  <span>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                  <span className="tabular-nums">
                     {cat.units} {cat.units === 1 ? "unit" : "units"} ·{" "}
                     {cat.sharePct}% share
                   </span>
                   <span
                     className={cn(
-                      "font-semibold",
+                      "tabular-nums font-semibold",
                       cat.profit >= 0 ? "text-emerald-700" : "text-rose-600"
                     )}
                   >

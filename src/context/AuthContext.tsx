@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -25,14 +26,15 @@ import {
   isFirebaseConfigured,
 } from "@/lib/firebase";
 import {
+  createInitialUserProfile,
   createShopForUser,
   ensureUserProfile,
-  getPrimaryShopForUser,
   getShopMember,
   normalizeMemberRecord,
+  resolveUserShopContext,
   shopPaths,
-  syncLegacyOwnerMembership,
   updateShopProfile,
+  withTimeout,
   type CreateShopInput,
   type UpdateShopProfileInput,
 } from "@/lib/shop-service";
@@ -52,6 +54,7 @@ interface AuthContextValue {
   canManageTeam: boolean;
   authLoading: boolean;
   shopLoading: boolean;
+  shopLoadError: string | null;
   isConfigured: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (params: {
@@ -66,6 +69,7 @@ interface AuthContextValue {
   joinShopWithInvite: (code: string) => Promise<Shop>;
   updateShop: (updates: UpdateShopProfileInput) => Promise<Shop>;
   refreshShop: () => Promise<void>;
+  retryLoadShop: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -104,45 +108,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [member, setMember] = useState<ShopMember | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
   const [shopLoading, setShopLoading] = useState<boolean>(isFirebaseConfigured);
+  const [shopLoadError, setShopLoadError] = useState<string | null>(null);
+
+  const signingUpRef = useRef(false);
+  const lastUidRef = useRef<string | null>(null);
+  const authEpochRef = useRef(0);
+  const inFlightLoadRef = useRef<{
+    uid: string;
+    epoch: number;
+    promise: Promise<void>;
+  } | null>(null);
 
   const loadUserAndShop = useCallback(async (firebaseUser: User) => {
+    const epoch = authEpochRef.current;
+    const inFlight = inFlightLoadRef.current;
+    if (inFlight && inFlight.uid === firebaseUser.uid && inFlight.epoch === epoch) {
+      return inFlight.promise;
+    }
+
     setShopLoading(true);
-    try {
-      const profile = await ensureUserProfile(
-        firebaseUser.uid,
-        firebaseUser.email ?? "",
-        firebaseUser.displayName ?? undefined
-      );
-      setUserProfile(profile);
+    setShopLoadError(null);
 
-      const primaryShop = await getPrimaryShopForUser(firebaseUser.uid);
-      setShop(primaryShop);
-
-      if (primaryShop) {
-        const syncedMember = await syncLegacyOwnerMembership({
-          shop: primaryShop,
+    const promise = (async () => {
+      try {
+        const result = await resolveUserShopContext({
           uid: firebaseUser.uid,
           email: firebaseUser.email ?? "",
           displayName: firebaseUser.displayName ?? undefined,
         });
-        setMember(
-          syncedMember ??
-            (await getShopMember(
-              primaryShop.id,
-              firebaseUser.uid,
-              primaryShop
-            ))
-        );
-      } else {
-        setMember(null);
+
+        if (authEpochRef.current !== epoch) {
+          return;
+        }
+
+        setUserProfile(result.profile);
+        setShop(result.shop);
+        setMember(result.member);
+        setShopLoadError(null);
+      } catch (err) {
+        if (authEpochRef.current !== epoch) {
+          return;
+        }
+        console.error("Failed to load user shop:", err);
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Could not load your shop. Please check your connection and try again.";
+        setShopLoadError(message);
+      } finally {
+        if (
+          inFlightLoadRef.current?.uid === firebaseUser.uid &&
+          inFlightLoadRef.current?.epoch === epoch
+        ) {
+          inFlightLoadRef.current = null;
+        }
+        if (authEpochRef.current === epoch) {
+          setShopLoading(false);
+        }
       }
-    } catch (err) {
-      console.error("Failed to load user shop:", err);
-      setShop(null);
-      setMember(null);
-    } finally {
-      setShopLoading(false);
-    }
+    })();
+
+    inFlightLoadRef.current = { uid: firebaseUser.uid, epoch, promise };
+    return promise;
   }, []);
 
   useEffect(() => {
@@ -151,15 +178,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const nextUid = firebaseUser?.uid ?? null;
+      if (nextUid !== lastUidRef.current) {
+        lastUidRef.current = nextUid;
+        authEpochRef.current += 1;
+        inFlightLoadRef.current = null;
+      }
+
       setUser(firebaseUser);
       setAuthLoading(false);
 
       if (firebaseUser) {
+        if (signingUpRef.current) {
+          return;
+        }
         await loadUserAndShop(firebaseUser);
       } else {
         setUserProfile(null);
         setShop(null);
         setMember(null);
+        setShopLoadError(null);
         setShopLoading(false);
       }
     });
@@ -198,10 +236,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, [user, shop]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const firebaseAuth = getFirebaseAuth();
-    await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
-  }, []);
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const firebaseAuth = getFirebaseAuth();
+      const credential = await signInWithEmailAndPassword(
+        firebaseAuth,
+        email.trim(),
+        password
+      );
+      if (credential.user.uid !== lastUidRef.current) {
+        lastUidRef.current = credential.user.uid;
+        authEpochRef.current += 1;
+        inFlightLoadRef.current = null;
+      }
+      setUser(credential.user);
+      setAuthLoading(false);
+      await loadUserAndShop(credential.user);
+    },
+    [loadUserAndShop]
+  );
 
   const signUp = useCallback(
     async ({
@@ -214,30 +267,77 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       displayName?: string;
     }) => {
       const firebaseAuth = getFirebaseAuth();
-      const credential = await createUserWithEmailAndPassword(
-        firebaseAuth,
-        email.trim(),
-        password
-      );
-      const trimmedName = displayName?.trim();
-      if (trimmedName) {
-        await updateProfile(credential.user, { displayName: trimmedName });
+      const trimmedEmail = email.trim();
+      const trimmedName = displayName?.trim().slice(0, 100);
+
+      signingUpRef.current = true;
+      try {
+        const credential = await createUserWithEmailAndPassword(
+          firebaseAuth,
+          trimmedEmail,
+          password
+        );
+
+        lastUidRef.current = credential.user.uid;
+        authEpochRef.current += 1;
+        inFlightLoadRef.current = null;
+
+        const [profile] = await Promise.all([
+          withTimeout(
+            createInitialUserProfile({
+              uid: credential.user.uid,
+              email: credential.user.email ?? trimmedEmail,
+              displayName: trimmedName || undefined,
+            }),
+            8000,
+            "Initial profile write timed out."
+          ).catch((err) => {
+            console.warn("Initial profile write delayed or failed:", err);
+            const now = new Date().toISOString();
+            return {
+              uid: credential.user.uid,
+              email: credential.user.email ?? trimmedEmail,
+              ...(trimmedName ? { displayName: trimmedName } : {}),
+              shopIds: [],
+              createdAt: now,
+              updatedAt: now,
+            } as UserProfile;
+          }),
+          trimmedName
+            ? updateProfile(credential.user, { displayName: trimmedName }).catch(
+                (err) => {
+                  console.warn("updateProfile failed:", err);
+                }
+              )
+            : Promise.resolve(),
+        ]);
+
+        setUser(credential.user);
+        setUserProfile(profile);
+        setShop(null);
+        setMember(null);
+        setShopLoadError(null);
+        setAuthLoading(false);
+        setShopLoading(false);
+      } finally {
+        signingUpRef.current = false;
       }
-      await ensureUserProfile(
-        credential.user.uid,
-        credential.user.email ?? email.trim(),
-        trimmedName
-      );
     },
     []
   );
 
   const signOut = useCallback(async () => {
     const firebaseAuth = getFirebaseAuth();
+    authEpochRef.current += 1;
+    lastUidRef.current = null;
+    inFlightLoadRef.current = null;
     await firebaseSignOut(firebaseAuth);
+    setUser(null);
     setShop(null);
     setMember(null);
     setUserProfile(null);
+    setShopLoadError(null);
+    setShopLoading(false);
   }, []);
 
   const createShop = useCallback(
@@ -252,6 +352,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         displayName: user.displayName ?? undefined,
       });
       setShop(created);
+      setShopLoadError(null);
       const [updatedProfile, createdMember] = await Promise.all([
         ensureUserProfile(
           user.uid,
@@ -281,6 +382,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
       setShop(joinedShop);
       setMember(joinedMember);
+      setShopLoadError(null);
       const updatedProfile = await ensureUserProfile(
         user.uid,
         user.email ?? "",
@@ -309,6 +411,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadUserAndShop(user);
   }, [user, loadUserAndShop]);
 
+  const retryLoadShop = useCallback(async () => {
+    if (!user) return;
+    inFlightLoadRef.current = null;
+    await loadUserAndShop(user);
+  }, [user, loadUserAndShop]);
+
   const role: MemberRole | null = member?.role ?? userProfile?.role ?? null;
   const isSuperAdmin = role === "super_admin";
   const canManageTeam = checkCanManageTeam(member, shop, user?.uid);
@@ -324,6 +432,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       canManageTeam,
       authLoading,
       shopLoading,
+      shopLoadError,
       isConfigured: isFirebaseConfigured,
       signIn,
       signUp,
@@ -332,6 +441,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       joinShopWithInvite,
       updateShop,
       refreshShop,
+      retryLoadShop,
     }),
     [
       user,
@@ -343,6 +453,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       canManageTeam,
       authLoading,
       shopLoading,
+      shopLoadError,
       signIn,
       signUp,
       signOut,
@@ -350,6 +461,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       joinShopWithInvite,
       updateShop,
       refreshShop,
+      retryLoadShop,
     ]
   );
 

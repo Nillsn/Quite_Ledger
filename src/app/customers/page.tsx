@@ -78,10 +78,10 @@ export default function CustomersPage() {
         {/* Page Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Customer Directory & Due Ledger
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900">
+              Customers &amp; Due Ledger
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-0.5 text-sm text-slate-500">
               Manage customer profiles, outstanding credit balances, and due
               collections.
             </p>
@@ -91,7 +91,7 @@ export default function CustomersPage() {
             <button
               type="button"
               onClick={() => openCollectDueModal()}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100"
+              className="ql-tap inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
             >
               <Banknote className="h-4 w-4" />
               Collect Due
@@ -101,7 +101,7 @@ export default function CustomersPage() {
               <button
                 type="button"
                 onClick={handleOpenAdd}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                className="ql-tap inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700"
               >
                 <Plus className="h-4 w-4" />
                 Add Customer
@@ -112,52 +112,52 @@ export default function CustomersPage() {
 
         {/* Summary KPI Strip */}
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Total Customers
               </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
                 <Users className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-xl font-bold text-slate-900">
+            <p className="tabular-nums mt-2.5 font-display text-xl font-extrabold text-slate-900">
               {customers.length}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
-                Has Outstanding Due
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                With Due
               </span>
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                 <UserCheck className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-xl font-bold text-slate-900">
+            <p className="tabular-nums mt-2.5 font-display text-xl font-extrabold text-slate-900">
               {customersWithDueCount}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Total Billed
               </span>
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                 <Wallet className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-xl font-bold text-slate-900">
+            <p className="tabular-nums mt-2.5 font-display text-xl font-extrabold text-slate-900">
               {formatCurrency(totalBilledAll, currency)}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
-                Total Outstanding Due
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Outstanding Due
               </span>
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
                 <Banknote className="h-4 w-4" />
@@ -165,7 +165,7 @@ export default function CustomersPage() {
             </div>
             <p
               className={cn(
-                "mt-2.5 text-xl font-bold",
+                "tabular-nums mt-2.5 font-display text-xl font-extrabold",
                 totalOutstandingDue > 0 ? "text-rose-600" : "text-emerald-600"
               )}
             >

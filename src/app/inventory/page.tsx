@@ -17,7 +17,6 @@ import {
   Search,
   Tag,
   Trash2,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
@@ -26,6 +25,8 @@ import { CategoryManagerModal } from "@/components/inventory/CategoryManagerModa
 import { ProductFormModal } from "@/components/inventory/ProductFormModal";
 import { RestockModal } from "@/components/inventory/RestockModal";
 import { StockHistoryList } from "@/components/inventory/StockHistoryList";
+import { ModalSheet } from "@/components/ui/ModalSheet";
+import { ListRowsSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/context/AuthContext";
 import { getProductAlerts } from "@/lib/alerts";
 import {
@@ -308,10 +309,10 @@ function InventoryContent({
         {/* Page Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900">
               Inventory &amp; Alerts
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-0.5 text-sm text-slate-500">
               Track product stock, categories, expiry alerts, and entry dates.
             </p>
           </div>
@@ -320,25 +321,25 @@ function InventoryContent({
             <button
               type="button"
               onClick={() => setHistoryModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+              className="ql-tap inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
             >
               <History className="h-4 w-4 text-slate-500" />
-              History ({stockHistory.length})
+              History <span className="tabular-nums">({stockHistory.length})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setCategoryModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+              className="ql-tap inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
             >
               <Tag className="h-4 w-4 text-slate-500" />
-              Categories ({categories.length})
+              Categories <span className="tabular-nums">({categories.length})</span>
             </button>
 
             <button
               type="button"
               onClick={openAddProduct}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+              className="ql-tap inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" />
               Add Product
@@ -348,19 +349,19 @@ function InventoryContent({
 
         {/* Summary KPI Strip */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Stock Valuation
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                 <Package className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2.5 text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+            <p className="tabular-nums mt-2.5 font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
               {formatCurrency(counts.totalCostValue, currency)}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="tabular-nums mt-0.5 text-xs text-slate-400">
               {counts.all} products · {counts.totalUnits} units
             </p>
           </div>
@@ -368,20 +369,20 @@ function InventoryContent({
           <button
             type="button"
             onClick={() => setActiveTab("low_stock")}
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-amber-300"
+            className="ql-card-interactive rounded-2xl p-4 text-left"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Low / Out of Stock
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2.5 text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+            <p className="tabular-nums mt-2.5 font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
               {counts.lowStock}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="tabular-nums mt-0.5 text-xs text-slate-400">
               {counts.outOfStock} out of stock
             </p>
           </button>
@@ -389,30 +390,30 @@ function InventoryContent({
           <button
             type="button"
             onClick={() => setActiveTab("expiring_soon")}
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-amber-300"
+            className="ql-card-interactive rounded-2xl p-4 text-left"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Expiring (30d)
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                 <CalendarClock className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2.5 text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+            <p className="tabular-nums mt-2.5 font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
               {counts.expiringSoon}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="tabular-nums mt-0.5 text-xs text-slate-400">
               {counts.expired} already expired
             </p>
           </button>
 
           <Link
             href="/restock"
-            className="group flex flex-col justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 shadow-xs transition hover:border-emerald-300 hover:bg-emerald-50"
+            className="ql-card-interactive group flex flex-col justify-between rounded-2xl border-emerald-200/80 bg-emerald-50/60 p-4"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-800">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
                 Restock Queue
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-white">
@@ -421,7 +422,7 @@ function InventoryContent({
             </div>
             <div className="mt-2.5 flex items-center justify-between">
               <div>
-                <p className="text-lg font-bold tracking-tight text-emerald-950 sm:text-xl">
+                <p className="tabular-nums font-display text-lg font-extrabold tracking-tight text-emerald-950 sm:text-xl">
                   {counts.lowStock} items
                 </p>
                 <p className="text-xs text-emerald-700">Open restock center</p>
@@ -432,8 +433,8 @@ function InventoryContent({
         </div>
 
         {/* Filter Bar: Alert Tabs + Category Dropdown + Search */}
-        <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs sm:p-4">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="ql-card space-y-3 rounded-2xl p-3.5 sm:p-4">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 select-none">
             {filterTabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -442,7 +443,7 @@ function InventoryContent({
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:text-sm",
+                    "ql-tap inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm",
                     isActive
                       ? "bg-slate-900 text-white shadow-xs"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
@@ -451,7 +452,7 @@ function InventoryContent({
                   <span>{tab.label}</span>
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[11px] font-bold",
+                      "tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-bold",
                       isActive
                         ? "bg-white/20 text-white"
                         : tab.count > 0 && tab.tone === "rose"
@@ -503,10 +504,7 @@ function InventoryContent({
 
         {/* Product Catalog */}
         {loading ? (
-          <div className="flex items-center justify-center gap-2 rounded-3xl border border-slate-200/80 bg-white py-16 text-sm text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-            Loading inventory...
-          </div>
+          <ListRowsSkeleton rows={5} />
         ) : products.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
@@ -557,18 +555,27 @@ function InventoryContent({
             </button>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+          <div className="ql-card overflow-hidden rounded-2xl">
             {/* Mobile Cards */}
             <div className="divide-y divide-slate-100 md:hidden">
               {filteredProducts.map(({ product, alerts }) => {
                 const catColor = product.categoryId
                   ? categoryColorMap.get(product.categoryId)
                   : undefined;
+                const scaleMax = Math.max(
+                  (product.lowStockThreshold || 5) * 2,
+                  product.quantity,
+                  1
+                );
+                const healthPct = Math.min(
+                  100,
+                  Math.round((product.quantity / scaleMax) * 100)
+                );
                 return (
                   <div key={product.id} className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-sm font-bold text-slate-900">
+                        <h3 className="truncate font-display text-sm font-bold text-slate-900">
                           {product.name}
                         </h3>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -587,7 +594,7 @@ function InventoryContent({
                       <div className="text-right">
                         <p
                           className={cn(
-                            "text-base font-bold",
+                            "tabular-nums font-display text-base font-extrabold",
                             alerts.stock.status === "out_of_stock"
                               ? "text-rose-600"
                               : alerts.stock.status === "low_stock"
@@ -597,25 +604,43 @@ function InventoryContent({
                         >
                           {product.quantity}
                         </p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="tabular-nums text-[11px] text-slate-400">
                           min {product.lowStockThreshold}
                         </p>
                       </div>
                     </div>
 
-                    <AlertBadges
-                      product={product}
-                      alerts={alerts}
-                      showHealthy
-                      compact
-                    />
+                    {/* Visual Stock-Health Progress Bar */}
+                    <div className="space-y-1.5">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className={cn(
+                            "h-full rounded-full transition-all",
+                            alerts.stock.status === "out_of_stock"
+                              ? "bg-rose-500"
+                              : alerts.stock.status === "low_stock"
+                                ? "bg-amber-500"
+                                : "bg-emerald-500"
+                          )}
+                          style={{
+                            width: `${product.quantity <= 0 ? 0 : Math.max(healthPct, 8)}%`,
+                          }}
+                        />
+                      </div>
+                      <AlertBadges
+                        product={product}
+                        alerts={alerts}
+                        showHealthy
+                        compact
+                      />
+                    </div>
 
-                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs">
+                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50/90 p-2.5 text-xs">
                       <div>
                         <span className="block text-[10px] text-slate-400">
                           Cost / Buy
                         </span>
-                        <span className="font-semibold text-slate-800">
+                        <span className="tabular-nums font-semibold text-slate-800">
                           {formatCurrency(product.costPrice, currency)}
                         </span>
                       </div>
@@ -623,7 +648,7 @@ function InventoryContent({
                         <span className="block text-[10px] text-slate-400">
                           Selling Price
                         </span>
-                        <span className="font-semibold text-emerald-700">
+                        <span className="tabular-nums font-semibold text-emerald-700">
                           {formatCurrency(product.sellingPrice, currency)}
                         </span>
                       </div>
@@ -648,20 +673,23 @@ function InventoryContent({
                     </div>
 
                     <div className="flex items-center justify-end gap-2">
-                      {alerts.stock.isLowOrOut && (
-                        <button
-                          type="button"
-                          onClick={() => setRestockProduct(product)}
-                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
-                        >
-                          <PackageCheck className="h-3.5 w-3.5" />
-                          Restock
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setRestockProduct(product)}
+                        className={cn(
+                          "ql-tap inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition",
+                          alerts.stock.isLowOrOut
+                            ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
+                            : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        )}
+                      >
+                        <PackageCheck className="h-3.5 w-3.5" />
+                        Restock
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditProduct(product)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        className="ql-tap inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         Edit
@@ -669,7 +697,7 @@ function InventoryContent({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteProduct(product)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                        className="ql-tap inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Delete
@@ -681,18 +709,18 @@ function InventoryContent({
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden max-h-[68vh] overflow-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="px-4 py-3">Product</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3 text-right">Cost</th>
-                    <th className="px-4 py-3 text-right">Selling</th>
-                    <th className="px-4 py-3 text-right">Stock</th>
-                    <th className="px-4 py-3">Status Alerts</th>
-                    <th className="px-4 py-3">Dates</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
+                  <tr className="border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-3.5">Product</th>
+                    <th className="px-4 py-3.5">Category</th>
+                    <th className="px-4 py-3.5 text-right">Cost</th>
+                    <th className="px-4 py-3.5 text-right">Selling</th>
+                    <th className="px-4 py-3.5 text-right">Stock</th>
+                    <th className="px-4 py-3.5">Status Alerts</th>
+                    <th className="px-4 py-3.5">Dates</th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -721,13 +749,13 @@ function InventoryContent({
                             {product.categoryName || "Uncategorized"}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-right text-slate-600">
+                        <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-right text-slate-600">
                           {formatCurrency(product.costPrice, currency)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-slate-900">
+                        <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-right font-semibold text-slate-900">
                           {formatCurrency(product.sellingPrice, currency)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                        <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-right">
                           <span
                             className={cn(
                               "font-bold",
@@ -860,80 +888,38 @@ function InventoryContent({
       )}
 
       {/* Stock History Modal */}
-      {historyModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-          onClick={() => setHistoryModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="history-modal-title"
-        >
-          <div
-            className="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl bg-slate-50 shadow-xl sm:max-w-3xl sm:rounded-3xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                  <History className="h-4 w-4" />
-                </div>
-                <div>
-                  <h2
-                    id="history-modal-title"
-                    className="text-base font-bold text-slate-900"
-                  >
-                    Stock Entry &amp; Restock History
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    All initial stock entries and restocks logged to Firestore
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHistoryModalOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                aria-label="Close history modal"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-              <StockHistoryList entries={stockHistory} currency={currency} />
-            </div>
-          </div>
-        </div>
-      )}
+      <ModalSheet
+        open={historyModalOpen}
+        onClose={() => setHistoryModalOpen(false)}
+        maxWidthClass="sm:max-w-3xl"
+        className="bg-[#f6f8fa]"
+        title={
+          <span className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <History className="h-4 w-4" />
+            </span>
+            Stock Entry &amp; Restock History
+          </span>
+        }
+        subtitle="All initial stock entries and restocks logged to Firestore"
+      >
+        <StockHistoryList entries={stockHistory} currency={currency} />
+      </ModalSheet>
 
       {/* Delete Product Confirmation Modal */}
-      {confirmDeleteProduct && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-          onClick={() => setConfirmDeleteProduct(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-product-title"
-        >
-          <div
-            className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3
-              id="delete-product-title"
-              className="text-base font-bold text-slate-900"
-            >
-              Delete Product?
-            </h3>
-            <p className="mt-1.5 text-sm text-slate-500">
-              Remove <strong>{confirmDeleteProduct.name}</strong> from your
-              inventory? Historical stock logs will be preserved.
-            </p>
-            <div className="mt-5 flex items-center justify-end gap-2">
+      <ModalSheet
+        open={Boolean(confirmDeleteProduct)}
+        onClose={() => setConfirmDeleteProduct(null)}
+        maxWidthClass="sm:max-w-sm"
+        title="Delete Product?"
+        footer={
+          confirmDeleteProduct && (
+            <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteProduct(null)}
                 disabled={deletingProductId === confirmDeleteProduct.id}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                className="ql-tap min-h-[44px] rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -941,7 +927,7 @@ function InventoryContent({
                 type="button"
                 onClick={() => void handleConfirmDelete()}
                 disabled={deletingProductId === confirmDeleteProduct.id}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                className="ql-tap inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
               >
                 {deletingProductId === confirmDeleteProduct.id && (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -949,9 +935,16 @@ function InventoryContent({
                 Delete
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          )
+        }
+      >
+        {confirmDeleteProduct && (
+          <p className="text-sm text-slate-600">
+            Remove <strong>{confirmDeleteProduct.name}</strong> from your
+            inventory? Historical stock logs will be preserved.
+          </p>
+        )}
+      </ModalSheet>
     </AppShell>
   );
 }

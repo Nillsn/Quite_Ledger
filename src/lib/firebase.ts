@@ -17,7 +17,13 @@ import {
   updateProfile,
   type Auth,
 } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from "firebase/firestore";
 
 const isPlaceholder = (value: string) =>
   !value || value.startsWith("your_") || value.includes("your_project_id");
@@ -67,10 +73,22 @@ export function getFirebaseAnalytics(): Promise<Analytics | null> {
   return analyticsPromise;
 }
 
+function initFirestore(firebaseApp: FirebaseApp): Firestore {
+  try {
+    return initializeFirestore(firebaseApp, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    return getFirestore(firebaseApp);
+  }
+}
+
 if (typeof window !== "undefined" && isFirebaseConfigured) {
   app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = getFirestore(app);
+  db = initFirestore(app);
   void getFirebaseAnalytics();
 }
 

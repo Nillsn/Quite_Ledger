@@ -95,16 +95,16 @@ function SettingsForm({ shop }: { shop: Shop }) {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900">
               Shop Profile &amp; Settings
             </h1>
             <RoleBadge role={role} />
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-slate-500">
             Update your shop name, business category, logo, and contact info.
           </p>
         </div>
@@ -125,9 +125,10 @@ function SettingsForm({ shop }: { shop: Shop }) {
         </div>
       )}
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
       <form
         onSubmit={handleSave}
-        className="space-y-6 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-7"
+        className="ql-card space-y-6 rounded-3xl p-5 sm:p-7 lg:col-span-7"
       >
         {/* Shop Logo */}
         <div>
@@ -315,27 +316,27 @@ function SettingsForm({ shop }: { shop: Shop }) {
       </form>
 
       {/* Workspace & Account Card */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-7">
-        <h2 className="text-base font-bold text-slate-900">
-          Account & Storage Details
+      <section className="ql-card rounded-3xl p-5 sm:p-7 lg:col-span-5">
+        <h2 className="font-display text-base font-bold text-slate-900">
+          Account &amp; Storage Details
         </h2>
         <div className="mt-4 space-y-3 text-sm">
-          <div className="flex flex-col justify-between gap-1 rounded-2xl bg-slate-50 p-3.5 sm:flex-row sm:items-center">
-            <span className="text-slate-500">Signed-in Email</span>
-            <span className="font-medium text-slate-900">{user?.email}</span>
+          <div className="flex flex-col justify-between gap-1 rounded-2xl bg-slate-50/90 p-3.5">
+            <span className="text-xs font-medium text-slate-500">Signed-in Email</span>
+            <span className="truncate font-semibold text-slate-900">{user?.email}</span>
           </div>
-          <div className="flex flex-col justify-between gap-1 rounded-2xl bg-slate-50 p-3.5 sm:flex-row sm:items-center">
-            <span className="text-slate-500">Tenant Root Path</span>
-            <code className="rounded bg-white px-2 py-0.5 font-mono text-xs text-slate-700">
+          <div className="flex flex-col justify-between gap-1 rounded-2xl bg-slate-50/90 p-3.5">
+            <span className="text-xs font-medium text-slate-500">Tenant Root Path</span>
+            <code className="truncate rounded bg-white px-2 py-1 font-mono text-xs text-slate-700">
               {shopPaths.shop(shop.id)}
             </code>
           </div>
-          <div className="flex flex-col justify-between gap-1 rounded-2xl bg-slate-50 p-3.5 sm:flex-row sm:items-center">
-            <span className="flex items-center gap-1.5 text-slate-500">
+          <div className="flex flex-col justify-between gap-1 rounded-2xl bg-slate-50/90 p-3.5">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
               <Database className="h-4 w-4 text-emerald-600" />
               Logo Storage Mode
             </span>
-            <span className="font-medium text-emerald-700">
+            <span className="font-semibold text-emerald-700">
               {shop.logoStorageType === "base64"
                 ? "Base64 in Firestore (Free Tier)"
                 : "Firebase Storage"}
@@ -347,13 +348,14 @@ function SettingsForm({ shop }: { shop: Shop }) {
           <button
             type="button"
             onClick={() => signOut()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 sm:w-auto"
+            className="ql-tap inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100"
           >
             <LogOut className="h-4 w-4" />
             Sign Out
           </button>
         </div>
       </section>
+      </div>
     </div>
   );
 }

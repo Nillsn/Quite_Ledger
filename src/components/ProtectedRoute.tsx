@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { AlertCircle, LogOut, RefreshCw } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { BrandIcon } from "@/components/BrandLogo";
 import { FirebaseConfigNotice } from "@/components/FirebaseConfigNotice";
@@ -14,7 +14,16 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const router = useRouter();
-  const { user, shop, authLoading, shopLoading, isConfigured } = useAuth();
+  const {
+    user,
+    shop,
+    authLoading,
+    shopLoading,
+    shopLoadError,
+    retryLoadShop,
+    signOut,
+    isConfigured,
+  } = useAuth();
 
   useEffect(() => {
     if (isConfigured && !authLoading && !user) {
@@ -28,11 +37,24 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (authLoading || (user && shopLoading)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-4">
-        <BrandIcon className="h-14 w-14 drop-shadow-sm" title="QuiteLedger" />
-        <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
-          <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
-          Loading QuiteLedger...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#f6f8fa] px-4 select-none">
+        <div className="relative flex items-center justify-center">
+          <div className="absolute h-20 w-20 animate-ping rounded-3xl bg-emerald-500/15" />
+          <BrandIcon
+            className="relative h-14 w-14 rounded-2xl shadow-lg shadow-emerald-900/10"
+            title="QuiteLedger"
+          />
+        </div>
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <p className="font-display text-sm font-bold tracking-tight text-slate-900">
+            Quite<span className="text-emerald-600">Ledger</span>
+          </p>
+          <div className="h-1 w-28 overflow-hidden rounded-full bg-slate-200">
+            <div className="ql-skeleton h-full w-full rounded-full" />
+          </div>
+          <p className="text-xs font-medium text-slate-400">
+            Syncing workspace...
+          </p>
         </div>
       </div>
     );
@@ -40,6 +62,40 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (!user) {
     return null;
+  }
+
+  if (shopLoadError && !shop) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#f6f8fa] px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-6 text-center shadow-sm sm:p-8">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+            <AlertCircle className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold text-slate-900">
+            Could not load your shop
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">{shopLoadError}</p>
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => void retryLoadShop()}
+              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Try Again
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!shop) {

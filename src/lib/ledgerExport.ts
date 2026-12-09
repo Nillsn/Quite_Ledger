@@ -223,6 +223,12 @@ export async function exportLedgerPdf(params: {
   const marginX = 14;
   let cursorY = 14;
 
+  // --- Top Brand Accent Bar (Emerald + Deep Slate) ---
+  doc.setFillColor(5, 150, 105); // #059669
+  doc.rect(0, 0, pageWidth * 0.65, 2.2, "F");
+  doc.setFillColor(15, 23, 42); // #0f172a
+  doc.rect(pageWidth * 0.65, 0, pageWidth * 0.35, 2.2, "F");
+
   // --- Header: Shop Logo + Shop Name + Statement Title ---
   const logoBoxSize = 16;
   let textStartX = marginX;
@@ -472,7 +478,7 @@ export async function exportLedgerPdf(params: {
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184);
       doc.text(
-        `${shop.name} — Customer Statement (${customer.name})`,
+        `${shop.name} — Customer Statement (${customer.name}) · Powered by QuiteLedger`,
         marginX,
         pageHeight - 8
       );

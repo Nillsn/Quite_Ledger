@@ -11,6 +11,7 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   ReceiptText,
   RefreshCw,
   Settings,
@@ -30,22 +31,63 @@ import { BrandLogo } from "@/components/BrandLogo";
 interface NavItem {
   href: string;
   label: string;
+  mobileLabel: string;
   icon: React.ComponentType<{ className?: string }>;
+  group: "operations" | "ledger";
+  isPrimaryAction?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/inventory", label: "Inventory", icon: Package },
-  { href: "/restock", label: "Restock", icon: RefreshCw },
-  { href: "/sales", label: "Sales", icon: ReceiptText },
-  { href: "/customers", label: "Customers", icon: Users },
-  { href: "/settings", label: "Settings", icon: Settings },
+  {
+    href: "/",
+    label: "Dashboard",
+    mobileLabel: "Home",
+    icon: LayoutDashboard,
+    group: "operations",
+  },
+  {
+    href: "/inventory",
+    label: "Inventory",
+    mobileLabel: "Stock",
+    icon: Package,
+    group: "operations",
+  },
+  {
+    href: "/sales",
+    label: "POS & Sales",
+    mobileLabel: "POS",
+    icon: ReceiptText,
+    group: "operations",
+    isPrimaryAction: true,
+  },
+  {
+    href: "/restock",
+    label: "Restock",
+    mobileLabel: "Restock",
+    icon: RefreshCw,
+    group: "operations",
+  },
+  {
+    href: "/customers",
+    label: "Customers & Dues",
+    mobileLabel: "Dues",
+    icon: Users,
+    group: "ledger",
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    mobileLabel: "Settings",
+    icon: Settings,
+    group: "ledger",
+  },
 ];
 
 function isRouteActive(pathname: string, href: string): boolean {
-  const cleanPath = pathname.endsWith("/") && pathname.length > 1
-    ? pathname.slice(0, -1)
-    : pathname;
+  const cleanPath =
+    pathname.endsWith("/") && pathname.length > 1
+      ? pathname.slice(0, -1)
+      : pathname;
   if (href === "/") {
     return cleanPath === "/";
   }
@@ -71,7 +113,7 @@ function ShopAvatar({
       <div
         className={cn(
           dims,
-          "shrink-0 overflow-hidden border border-slate-200 bg-white p-0.5"
+          "shrink-0 overflow-hidden border border-slate-200/90 bg-white p-0.5 shadow-2xs"
         )}
       >
         <Image
@@ -80,7 +122,7 @@ function ShopAvatar({
           width={40}
           height={40}
           unoptimized
-          className="h-full w-full object-contain"
+          className="h-full w-full rounded-lg object-contain"
         />
       </div>
     );
@@ -90,7 +132,7 @@ function ShopAvatar({
     <div
       className={cn(
         dims,
-        "flex shrink-0 items-center justify-center bg-emerald-600 text-white shadow-xs"
+        "flex shrink-0 items-center justify-center bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-xs"
       )}
     >
       <Store className={size === "sm" ? "h-4 w-4" : "h-5 w-5"} />
@@ -98,9 +140,18 @@ function ShopAvatar({
   );
 }
 
+function getInitials(email?: string | null, displayName?: string | null): string {
+  const source = (displayName || email || "QL").trim();
+  const parts = source.split(/[\s@._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
-  const { user, shop, role, signOut } = useAuth();
+  const { user, userProfile, shop, role, signOut } = useAuth();
   const { customersWithDueCount, openCollectDueModal } = useDueCollection();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -117,31 +168,34 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const operationsNav = NAV_ITEMS.filter((item) => item.group === "operations");
+  const ledgerNav = NAV_ITEMS.filter((item) => item.group === "ledger");
+
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen bg-[#f6f8fa] text-slate-900">
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={cn(
-          "hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen md:shrink-0 border-r border-slate-200/80 bg-white transition-all duration-200",
-          collapsed ? "md:w-20" : "md:w-64"
+          "hidden select-none md:flex md:flex-col md:sticky md:top-0 md:h-screen md:shrink-0 border-r border-slate-900/8 bg-white transition-all duration-200",
+          collapsed ? "md:w-[78px]" : "md:w-64"
         )}
       >
         {/* Brand + Collapse Toggle */}
         <div
           className={cn(
-            "flex h-16 items-center border-b border-slate-100 px-4",
+            "flex h-16 items-center border-b border-slate-100 px-3.5",
             collapsed ? "justify-center" : "justify-between"
           )}
         >
           {!collapsed && (
-            <Link href="/" className="flex items-center">
+            <Link href="/" className="flex items-center pl-0.5">
               <BrandLogo size="sm" />
             </Link>
           )}
           <button
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+            className="ql-tap flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-800"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
@@ -153,7 +207,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        {/* Active Shop Summary */}
+        {/* Active Shop Card */}
         {shop && (
           <div
             className={cn(
@@ -165,8 +219,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               href="/settings"
               title={shop.name}
               className={cn(
-                "flex items-center gap-3 rounded-2xl bg-slate-50 p-2.5 transition hover:bg-slate-100",
-                collapsed && "justify-center p-1.5"
+                "ql-tap flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/80 p-2.5 hover:border-slate-300/80 hover:bg-slate-100/80",
+                collapsed && "justify-center border-transparent bg-transparent p-1"
               )}
             >
               <ShopAvatar
@@ -176,10 +230,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               />
               {!collapsed && (
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">
+                  <p className="truncate font-display text-sm font-bold text-slate-900">
                     {shop.name}
                   </p>
-                  <p className="truncate text-xs font-medium text-emerald-700">
+                  <p className="truncate text-[11px] font-semibold text-emerald-700">
                     {businessLabel}
                   </p>
                 </div>
@@ -189,52 +243,126 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Desktop Nav Links */}
-        <nav className="flex-1 space-y-1 p-3" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = isRouteActive(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={collapsed ? item.label : undefined}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                  collapsed && "justify-center px-0",
-                  active
-                    ? "bg-emerald-50 text-emerald-700 font-semibold"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "h-5 w-5 shrink-0",
-                    active ? "text-emerald-600" : "text-slate-400"
-                  )}
-                />
-                {!collapsed && <span>{item.label}</span>}
-              </Link>
-            );
-          })}
+        <nav
+          className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+          aria-label="Main navigation"
+        >
+          <div>
+            {!collapsed && (
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Operations
+              </p>
+            )}
+            <div className="space-y-1">
+              {operationsNav.map((item) => {
+                const Icon = item.icon;
+                const active = isRouteActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      "ql-tap group relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors",
+                      collapsed && "justify-center px-0",
+                      active
+                        ? "bg-emerald-50/90 font-semibold text-emerald-800"
+                        : "font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+                    )}
+                  >
+                    {active && !collapsed && (
+                      <span
+                        className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-600"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon
+                      className={cn(
+                        "h-[18px] w-[18px] shrink-0 transition-colors",
+                        active
+                          ? "text-emerald-600"
+                          : "text-slate-400 group-hover:text-slate-600"
+                      )}
+                    />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            {!collapsed && (
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Ledger &amp; System
+              </p>
+            )}
+            <div className="space-y-1">
+              {ledgerNav.map((item) => {
+                const Icon = item.icon;
+                const active = isRouteActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      "ql-tap group relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors",
+                      collapsed && "justify-center px-0",
+                      active
+                        ? "bg-emerald-50/90 font-semibold text-emerald-800"
+                        : "font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+                    )}
+                  >
+                    {active && !collapsed && (
+                      <span
+                        className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-600"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon
+                      className={cn(
+                        "h-[18px] w-[18px] shrink-0 transition-colors",
+                        active
+                          ? "text-emerald-600"
+                          : "text-slate-400 group-hover:text-slate-600"
+                      )}
+                    />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
         </nav>
 
-        {/* User / Sign Out Footer */}
+        {/* Compact User Profile Footer */}
         <div className="border-t border-slate-100 p-3">
-          {!collapsed && user?.email && (
-            <p className="mb-2 truncate px-2 text-xs text-slate-400">
-              {user.email}
-            </p>
+          {!collapsed && (
+            <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-slate-50/90 px-2.5 py-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white">
+                {getInitials(user?.email, userProfile?.displayName)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-slate-800">
+                  {userProfile?.displayName || user?.email?.split("@")[0] || "Account"}
+                </p>
+                <p className="truncate text-[11px] text-slate-400">
+                  {user?.email}
+                </p>
+              </div>
+            </div>
           )}
           <button
             type="button"
             onClick={handleSignOut}
             title="Sign out"
             className={cn(
-              "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700",
+              "ql-tap flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700",
               collapsed && "justify-center px-0"
             )}
           >
-            <LogOut className="h-5 w-5 shrink-0" />
+            <LogOut className="h-[18px] w-[18px] shrink-0" />
             {!collapsed && <span>Sign out</span>}
           </button>
         </div>
@@ -243,49 +371,44 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Desktop Header */}
-        <header className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-slate-200/80 bg-white/95 px-6 backdrop-blur md:flex">
+        <header className="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-slate-900/8 bg-white/85 px-6 backdrop-blur-md select-none md:flex">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="truncate text-sm font-semibold text-slate-800">
+            <span className="truncate font-display text-sm font-bold text-slate-900">
               {shop?.name ?? "QuiteLedger"}
             </span>
             {shop && (
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                 {businessLabel}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {shop && (
               <button
                 type="button"
                 onClick={() => openCollectDueModal()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                className="ql-tap inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
               >
-                <Banknote className="h-3.5 w-3.5" />
+                <Banknote className="h-4 w-4" />
                 <span>Collect Due</span>
                 {customersWithDueCount > 0 && (
-                  <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none">
+                  <span className="tabular-nums rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none">
                     {customersWithDueCount}
                   </span>
                 )}
               </button>
             )}
-            {user?.email && (
-              <span className="hidden truncate text-xs text-slate-500 lg:inline">
-                {user.email}
-              </span>
-            )}
             <Link
               href="/settings/team"
               title="Manage team & admin roles"
-              className="inline-flex items-center gap-2 rounded-full transition hover:opacity-85"
+              className="ql-tap inline-flex items-center rounded-full hover:opacity-85"
             >
               <RoleBadge role={role} size="sm" />
             </Link>
             <Link
               href="/settings/team"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              className="ql-tap inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
               Team
@@ -293,11 +416,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        {/* Mobile Sticky Header */}
-        <header className="safe-area-top sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur md:hidden">
+        {/* Mobile Sticky Frosted-Glass Header */}
+        <header className="safe-area-top sticky top-0 z-30 border-b border-slate-900/8 bg-white/85 backdrop-blur-md select-none md:hidden">
           <div className="flex h-14 items-center justify-between gap-2 px-4">
             {shop ? (
-              <Link href="/settings" className="flex min-w-0 items-center gap-2.5">
+              <Link
+                href="/settings"
+                className="ql-tap flex min-h-[44px] min-w-0 items-center gap-2.5"
+              >
                 <ShopAvatar
                   logoBase64={shop.logoBase64}
                   logoUrl={shop.logoUrl}
@@ -305,10 +431,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   size="sm"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900">
+                  <p className="truncate font-display text-sm font-bold text-slate-900">
                     {shop.name}
                   </p>
-                  <p className="truncate text-[11px] font-medium text-emerald-700">
+                  <p className="truncate text-[11px] font-semibold text-emerald-700">
                     {businessLabel}
                   </p>
                 </div>
@@ -319,27 +445,32 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </Link>
             )}
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               {shop && (
                 <button
                   type="button"
                   onClick={() => openCollectDueModal()}
-                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition active:bg-emerald-700"
+                  className="ql-tap inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
                 >
                   <Banknote className="h-3.5 w-3.5" />
-                  <span>Collect Due</span>
+                  <span>Collect</span>
+                  {customersWithDueCount > 0 && (
+                    <span className="tabular-nums rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold leading-none">
+                      {customersWithDueCount}
+                    </span>
+                  )}
                 </button>
               )}
               <Link
                 href="/settings/team"
-                className="shrink-0"
+                className="ql-tap flex min-h-[38px] shrink-0 items-center"
                 aria-label="View role and team settings"
               >
                 {role ? (
                   <RoleBadge role={role} size="sm" />
                 ) : (
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                    QuiteLedger
+                    Team
                   </span>
                 )}
               </Link>
@@ -348,29 +479,59 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Content */}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:py-8 md:pb-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:py-7 md:pb-10">
           {children}
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar */}
+      {/* Native-Style Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="safe-area-bottom fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur md:hidden"
+        className="safe-area-bottom fixed inset-x-0 bottom-0 z-40 border-t border-slate-900/8 bg-white/95 shadow-[0_-4px_24px_rgba(15,23,42,0.06)] backdrop-blur-md select-none md:hidden"
       >
-        <div className="grid h-16 grid-cols-6">
+        <div className="grid h-16 grid-cols-6 items-end pb-1.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isRouteActive(pathname, item.href);
+
+            if (item.isPrimaryAction) {
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="ql-tap flex flex-col items-center justify-end gap-0.5 px-0.5"
+                >
+                  <span
+                    className={cn(
+                      "-mt-4 flex h-11 w-11 items-center justify-center rounded-2xl shadow-md transition-all",
+                      active
+                        ? "bg-emerald-700 text-white ring-4 ring-emerald-100 shadow-emerald-700/30"
+                        : "bg-emerald-600 text-white shadow-emerald-600/25"
+                    )}
+                  >
+                    <Plus className="h-5 w-5 stroke-[2.5]" />
+                  </span>
+                  <span
+                    className={cn(
+                      "text-[10px] font-bold tracking-tight",
+                      active ? "text-emerald-700" : "text-slate-700"
+                    )}
+                  >
+                    {item.mobileLabel}
+                  </span>
+                </Link>
+              );
+            }
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-medium transition-colors",
+                  "ql-tap flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] transition-colors",
                   active
-                    ? "text-emerald-600 font-semibold"
-                    : "text-slate-500 active:text-slate-800"
+                    ? "font-bold text-emerald-700"
+                    : "font-medium text-slate-500 active:text-slate-900"
                 )}
               >
                 <span
@@ -379,9 +540,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     active && "bg-emerald-50"
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-[18px] w-[18px]" />
                 </span>
-                <span className="max-w-full truncate">{item.label}</span>
+                <span className="max-w-full truncate">{item.mobileLabel}</span>
               </Link>
             );
           })}

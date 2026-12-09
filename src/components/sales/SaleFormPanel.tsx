@@ -489,14 +489,14 @@ export function SaleFormPanel({
         className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start"
       >
         {/* LEFT / TOP: Product Catalog Picker */}
-        <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:col-span-7">
+        <section className="ql-card space-y-3.5 rounded-3xl p-4 sm:p-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/60">
                 <Package className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-slate-900">
+                <h2 className="font-display text-sm font-bold text-slate-900">
                   Select Products
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -504,7 +504,7 @@ export function SaleFormPanel({
                 </p>
               </div>
             </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+            <span className="tabular-nums rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
               {products.filter((p) => getMaxAvailableForProduct(p.id) > 0).length}{" "}
               in stock
             </span>
@@ -512,25 +512,25 @@ export function SaleFormPanel({
 
           {/* Search Bar */}
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={productSearch}
               onChange={(e) => setProductSearch(e.target.value)}
               placeholder="Search products by name, category, SKU..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
           {/* Horizontal Scrollable Category Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 select-none">
             <button
               type="button"
               onClick={() => setSelectedCategoryId("all")}
               className={cn(
-                "shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition",
+                "ql-tap min-h-[36px] shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition",
                 selectedCategoryId === "all"
-                  ? "bg-slate-900 text-white"
+                  ? "bg-slate-900 text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
               )}
             >
@@ -542,9 +542,9 @@ export function SaleFormPanel({
                 type="button"
                 onClick={() => setSelectedCategoryId(cat.id)}
                 className={cn(
-                  "shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition",
+                  "ql-tap min-h-[36px] shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition",
                   selectedCategoryId === cat.id
-                    ? "bg-slate-900 text-white"
+                    ? "bg-slate-900 text-white shadow-xs"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
                 )}
               >
@@ -608,12 +608,12 @@ export function SaleFormPanel({
                     </div>
 
                     <div className="mt-3 flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-emerald-700">
+                      <span className="tabular-nums font-display text-sm font-extrabold text-emerald-700">
                         {formatCurrency(product.sellingPrice, currency)}
                       </span>
                       <span
                         className={cn(
-                          "rounded-lg px-2 py-0.5 text-[11px] font-semibold",
+                          "tabular-nums rounded-lg px-2 py-0.5 text-[11px] font-semibold",
                           isOut
                             ? "bg-rose-100 text-rose-700"
                             : isAtLimit
@@ -638,7 +638,7 @@ export function SaleFormPanel({
         </section>
 
         {/* RIGHT / BOTTOM: Bill Cart + Customer + Payment */}
-        <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:sticky lg:top-20 lg:col-span-5">
+        <section className="ql-card space-y-4 rounded-3xl p-4 sm:p-5 lg:sticky lg:top-20 lg:col-span-5">
           {/* Bill Header */}
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
@@ -1057,39 +1057,39 @@ export function SaleFormPanel({
           </div>
 
           {/* Totals Breakdown */}
-          <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50 p-3.5 text-xs">
-            <div className="flex items-center justify-between text-slate-600">
-              <span>Grand Total</span>
-              <span className="text-base font-bold text-slate-900">
+          <div className="space-y-2 rounded-2xl border border-slate-900/10 bg-[#0f172a] p-4 text-xs text-slate-300 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-300">Grand Total</span>
+              <span className="tabular-nums font-display text-lg font-extrabold text-white">
                 {formatCurrency(totals.totalRevenue, currency)}
               </span>
             </div>
-            <div className="flex items-center justify-between text-slate-600">
+            <div className="flex items-center justify-between">
               <span>Paid Amount</span>
-              <span className="font-semibold text-emerald-700">
+              <span className="tabular-nums font-semibold text-[#6ee7b7]">
                 {formatCurrency(totals.paidAmount, currency)}
               </span>
             </div>
-            <div className="flex items-center justify-between text-slate-600">
+            <div className="flex items-center justify-between">
               <span>Due Amount</span>
               <span
                 className={cn(
-                  "font-bold",
-                  totals.dueAmount > 0 ? "text-rose-600" : "text-slate-700"
+                  "tabular-nums font-bold",
+                  totals.dueAmount > 0 ? "text-rose-400" : "text-slate-300"
                 )}
               >
                 {formatCurrency(totals.dueAmount, currency)}
               </span>
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200/80 pt-2 text-[11px] text-slate-500">
-              <span>
+            <div className="flex items-center justify-between border-t border-white/10 pt-2.5 text-[11px] text-slate-400">
+              <span className="tabular-nums">
                 Cost: {formatCurrency(totals.totalCost, currency)}
               </span>
-              <span>
+              <span className="tabular-nums">
                 Est. Net Profit:{" "}
                 <strong
                   className={
-                    totals.netProfit >= 0 ? "text-emerald-700" : "text-rose-600"
+                    totals.netProfit >= 0 ? "text-[#6ee7b7]" : "text-rose-400"
                   }
                 >
                   {formatCurrency(totals.netProfit, currency)}
@@ -1105,7 +1105,7 @@ export function SaleFormPanel({
                 type="button"
                 onClick={onCancelEdit}
                 disabled={submitting}
-                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+                className="ql-tap min-h-[48px] rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100"
               >
                 Cancel
               </button>
@@ -1113,16 +1113,18 @@ export function SaleFormPanel({
             <button
               type="submit"
               disabled={!canSubmit}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="ql-tap inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )}
-              {isEditing
-                ? "Save Sale Changes"
-                : `Complete Sale · ${formatCurrency(totals.totalRevenue, currency)}`}
+              <span className="tabular-nums">
+                {isEditing
+                  ? "Save Sale Changes"
+                  : `Complete Sale · ${formatCurrency(totals.totalRevenue, currency)}`}
+              </span>
             </button>
           </div>
         </section>

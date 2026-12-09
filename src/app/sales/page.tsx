@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   History,
-  Loader2,
   Package,
   Plus,
   ReceiptText,
@@ -14,6 +13,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { SaleFormPanel } from "@/components/sales/SaleFormPanel";
 import { SalesHistorySection } from "@/components/sales/SalesHistorySection";
+import { KpiGridSkeleton, ListRowsSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/context/AuthContext";
 import { getTodayISODate } from "@/lib/alerts";
 import { subscribeCategories, subscribeProducts } from "@/lib/inventory-service";
@@ -165,21 +165,21 @@ export default function SalesPage() {
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Sales &amp; Billing
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900">
+              POS &amp; Sales
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Mobile POS billing, atomic stock deduction, and live profit
+            <p className="mt-0.5 text-sm text-slate-500">
+              Fast mobile billing, atomic stock deduction, and live profit
               tracking.
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1 shadow-xs">
+          <div className="inline-flex items-center gap-1 rounded-2xl border border-slate-200/80 bg-white p-1 shadow-xs select-none">
             <button
               type="button"
               onClick={() => setActiveTab("pos")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm",
+                "ql-tap inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:flex-none sm:text-sm",
                 activeTab === "pos"
                   ? "bg-emerald-600 text-white shadow-xs"
                   : "text-slate-600 hover:bg-slate-100"
@@ -192,102 +192,103 @@ export default function SalesPage() {
               type="button"
               onClick={() => setActiveTab("history")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm",
+                "ql-tap inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:flex-none sm:text-sm",
                 activeTab === "history"
                   ? "bg-slate-900 text-white shadow-xs"
                   : "text-slate-600 hover:bg-slate-100"
               )}
             >
               <History className="h-4 w-4" />
-              Sales History ({sales.length})
+              History{" "}
+              <span className="tabular-nums opacity-80">({sales.length})</span>
             </button>
           </div>
         </div>
 
         {/* KPI Strip */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Today&apos;s Sales
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                 <ReceiptText className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2.5 text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+            <p className="tabular-nums mt-2.5 font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
               {formatCurrency(summary.todayRevenue, currency)}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="tabular-nums mt-0.5 text-xs text-slate-400">
               {summary.todayCount}{" "}
               {summary.todayCount === 1 ? "invoice" : "invoices"} today
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
-                Today&apos;s Net Profit
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Today&apos;s Profit
               </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
                 <TrendingUp className="h-4 w-4" />
               </div>
             </div>
             <p
               className={cn(
-                "mt-2.5 text-lg font-bold tracking-tight sm:text-xl",
+                "tabular-nums mt-2.5 font-display text-lg font-extrabold tracking-tight sm:text-xl",
                 summary.todayProfit >= 0 ? "text-emerald-700" : "text-rose-600"
               )}
             >
               {formatCurrency(summary.todayProfit, currency)}
             </p>
             <p className="mt-0.5 text-xs text-slate-400">
-              Using cost snapshot at sale
+              Cost snapshot at sale
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Outstanding Dues
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
                 <Wallet className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2.5 text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+            <p className="tabular-nums mt-2.5 font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
               {formatCurrency(summary.outstandingDue, currency)}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="tabular-nums mt-0.5 text-xs text-slate-400">
               {summary.customersWithDue}{" "}
               {summary.customersWithDue === 1 ? "customer" : "customers"} with
               due
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="ql-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
-                Remaining Stock Value
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Stock Value
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                 <Package className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2.5 text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+            <p className="tabular-nums mt-2.5 font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
               {formatCurrency(remainingStockValue, currency)}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Live cost across {products.length} products
+            <p className="tabular-nums mt-0.5 text-xs text-slate-400">
+              Across {products.length} products
             </p>
           </div>
         </div>
 
         {/* Main Workspace */}
         {loading || !shop || !user ? (
-          <div className="flex items-center justify-center gap-2 rounded-3xl border border-slate-200/80 bg-white py-16 text-sm text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-            Loading POS &amp; sales ledger...
+          <div className="space-y-4">
+            <KpiGridSkeleton count={2} />
+            <ListRowsSkeleton rows={4} />
           </div>
         ) : activeTab === "pos" ? (
           <SaleFormPanel
