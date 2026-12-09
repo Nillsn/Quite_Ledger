@@ -1,5 +1,6 @@
 import type { CustomerLedgerResult } from "@/lib/customerService";
 import { getTodayISODate } from "@/lib/alerts";
+import { downloadFile, type FileDownloadResult } from "@/lib/fileDownload";
 import { formatCurrency, formatDisplayDate } from "@/lib/utils";
 import type { Customer, Shop } from "@/types";
 
@@ -47,13 +48,13 @@ function formatAmountNumber(amount: number): string {
 /**
  * Exports the filtered customer ledger statement to a downloadable `.csv` file.
  */
-export function exportLedgerCsv(params: {
+export async function exportLedgerCsv(params: {
   shop: Shop;
   customer: Customer;
   ledger: CustomerLedgerResult;
   startDate?: string;
   endDate?: string;
-}): void {
+}): Promise<FileDownloadResult> {
   const { shop, customer, ledger, startDate, endDate } = params;
   const currency = shop.currency || "BDT";
   const lines: string[] = [];
@@ -134,16 +135,14 @@ export function exportLedgerCsv(params: {
   );
 
   const csvContent = "\uFEFF" + lines.join("\r\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
+  const filename = `ledger-${slugifyFilename(customer.name)}-${getTodayISODate()}.csv`;
 
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `ledger-${slugifyFilename(customer.name)}-${getTodayISODate()}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  return downloadFile({
+    filename,
+    data: csvContent,
+    mimeType: "text/csv;charset=utf-8;",
+    shareTitle: `${customer.name} Ledger CSV`,
+  });
 }
 
 interface LoadedLogoAsset {
@@ -204,7 +203,7 @@ export async function exportLedgerPdf(params: {
   ledger: CustomerLedgerResult;
   startDate?: string;
   endDate?: string;
-}): Promise<void> {
+}): Promise<FileDownloadResult> {
   const { shop, customer, ledger, startDate, endDate } = params;
   const currency = shop.currency || "BDT";
 
@@ -486,7 +485,13 @@ export async function exportLedgerPdf(params: {
     },
   });
 
-  doc.save(
-    `statement-${slugifyFilename(customer.name)}-${getTodayISODate()}.pdf`
-  );
+  const filename = `statement-${slugifyFilename(customer.name)}-${getTodayISODate()}.pdf`;
+  const pdfBlob = doc.output("blob");
+
+  return downloadFile({
+    filename,
+    data: pdfBlob,
+    mimeType: "application/pdf",
+    shareTitle: `${customer.name} Ledger Statement`,
+  });
 }

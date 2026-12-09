@@ -31,6 +31,7 @@ export function CustomerLedgerStatement({
 }: CustomerLedgerStatementProps) {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
 
   const currency = shop.currency || "BDT";
@@ -46,34 +47,49 @@ export function CustomerLedgerStatement({
     [sales, duePayments, startDate, endDate]
   );
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
+    setExportingCsv(true);
     try {
-      exportLedgerCsv({
+      const result = await exportLedgerCsv({
         shop,
         customer,
         ledger,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
       });
-      toast.success("Ledger CSV downloaded.");
+      if (!result.cancelled) {
+        toast.success(
+          result.platform === "native"
+            ? "Ledger CSV ready to save or share."
+            : "Ledger CSV downloaded."
+        );
+      }
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to export CSV."
       );
+    } finally {
+      setExportingCsv(false);
     }
   };
 
   const handleDownloadPdf = async () => {
     setExportingPdf(true);
     try {
-      await exportLedgerPdf({
+      const result = await exportLedgerPdf({
         shop,
         customer,
         ledger,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
       });
-      toast.success("PDF statement downloaded.");
+      if (!result.cancelled) {
+        toast.success(
+          result.platform === "native"
+            ? "PDF statement ready to save or share."
+            : "PDF statement downloaded."
+        );
+      }
     } catch (err) {
       console.error("PDF generation failed:", err);
       toast.error(
@@ -164,9 +180,14 @@ export function CustomerLedgerStatement({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:flex-none"
+            disabled={exportingCsv}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
           >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+            {exportingCsv ? (
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+            )}
             Export CSV
           </button>
           <button
