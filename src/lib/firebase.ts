@@ -24,6 +24,10 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from "firebase/firestore";
+import {
+  getFirestore as getLiteFirestore,
+  type Firestore as LiteFirestore,
+} from "firebase/firestore/lite";
 
 const isPlaceholder = (value: string) =>
   !value || value.startsWith("your_") || value.includes("your_project_id");
@@ -50,6 +54,7 @@ export const isFirebaseConfigured = Boolean(
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
+let dbLite: LiteFirestore | null = null;
 let analytics: Analytics | null = null;
 let analyticsPromise: Promise<Analytics | null> | null = null;
 
@@ -76,12 +81,19 @@ export function getFirebaseAnalytics(): Promise<Analytics | null> {
 function initFirestore(firebaseApp: FirebaseApp): Firestore {
   try {
     return initializeFirestore(firebaseApp, {
+      experimentalForceLongPolling: true,
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
     });
   } catch {
-    return getFirestore(firebaseApp);
+    try {
+      return initializeFirestore(firebaseApp, {
+        experimentalForceLongPolling: true,
+      });
+    } catch {
+      return getFirestore(firebaseApp);
+    }
   }
 }
 
@@ -108,6 +120,18 @@ export function getFirebaseDb(): Firestore {
     );
   }
   return db;
+}
+
+export function getFirebaseDbLite(): LiteFirestore {
+  if (!app) {
+    throw new Error(
+      "Firebase is not initialized. Check your NEXT_PUBLIC_FIREBASE_* environment variables."
+    );
+  }
+  if (!dbLite) {
+    dbLite = getLiteFirestore(app);
+  }
+  return dbLite;
 }
 
 export const SECONDARY_ADMIN_APP_NAME = "SecondaryAdminCreator";

@@ -12,12 +12,16 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type DocumentData,
   type DocumentReference,
-  type DocumentSnapshot,
   type Query,
   type QuerySnapshot,
 } from "firebase/firestore";
-import { getFirebaseDb } from "@/lib/firebase";
+import {
+  doc as liteDoc,
+  getDoc as liteGetDoc,
+} from "firebase/firestore/lite";
+import { getFirebaseDb, getFirebaseDbLite } from "@/lib/firebase";
 import type {
   BusinessType,
   MemberRole,
@@ -26,7 +30,22 @@ import type {
   UserProfile,
 } from "@/types";
 
-const FIRESTORE_READ_TIMEOUT_MS = 8000;
+const FIRESTORE_READ_TIMEOUT_MS = 6000;
+
+interface SimpleDocSnapshot<T = DocumentData> {
+  exists(): boolean;
+  data(): T | undefined;
+}
+
+function normalizeFirestoreReadError(err: unknown): Error {
+  const message = err instanceof Error ? err.message : String(err);
+  if (message.toLowerCase().includes("permission denied on the service")) {
+    return new Error(
+      "Cloud Firestore API is denied or disabled for this Firebase project (Permission denied on the service). Enable Cloud Firestore API and check API key restrictions in Google Cloud / Firebase Console."
+    );
+  }
+  return err instanceof Error ? err : new Error(message);
+}
 
 export async function withTimeout<T>(
   promise: Promise<T>,
@@ -51,7 +70,7 @@ export async function withTimeout<T>(
 async function getDocWithCacheFallback<T>(
   ref: DocumentReference<T>,
   timeoutMs = FIRESTORE_READ_TIMEOUT_MS
-): Promise<DocumentSnapshot<T>> {
+): Promise<SimpleDocSnapshot<T>> {
   try {
     return await withTimeout(
       getDoc(ref),
@@ -67,7 +86,25 @@ async function getDocWithCacheFallback<T>(
     } catch {
       // Cache miss or persistence unavailable
     }
-    throw err;
+
+    try {
+      const liteSnap = await withTimeout(
+        liteGetDoc(liteDoc(getFirebaseDbLite(), ref.path)),
+        timeoutMs,
+        "Connection timed out while loading your account. Please check your internet and try again."
+      );
+      return {
+        exists: () => liteSnap.exists(),
+        data: () => liteSnap.data() as T | undefined,
+      };
+    } catch (liteErr) {
+      const normalized = normalizeFirestoreReadError(liteErr);
+      if (normalized !== liteErr) {
+        throw normalized;
+      }
+    }
+
+    throw normalizeFirestoreReadError(err);
   }
 }
 
@@ -90,7 +127,7 @@ async function getDocsWithCacheFallback<T>(
     } catch {
       // Cache miss or persistence unavailable
     }
-    throw err;
+    throw normalizeFirestoreReadError(err);
   }
 }
 
