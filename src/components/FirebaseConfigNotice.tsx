@@ -2,16 +2,20 @@
 
 import React from "react";
 import { AlertTriangle, Terminal } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export function FirebaseConfigNotice() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-lg rounded-3xl border border-amber-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-          <AlertTriangle className="h-6 w-6" />
+        <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
+          <BrandLogo size="sm" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+            <AlertTriangle className="h-5 w-5" />
+          </div>
         </div>
 
-        <h1 className="mt-4 text-xl font-bold text-slate-900">
+        <h1 className="text-xl font-bold text-slate-900">
           Firebase Configuration Needed
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">

@@ -1,0 +1,8 @@
+node_modules
+.next
+out
+.git
+.env.local
+*.tsbuildinfo
+Gemini_Generated_Image_5h9z4e5h9z4e5h9z.jpeg
+source-output.txt

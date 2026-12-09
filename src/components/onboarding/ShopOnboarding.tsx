@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { BUSINESS_TYPE_OPTIONS } from "@/lib/shop-service";
+import { BrandIcon } from "@/components/BrandLogo";
 import { ShopLogoUpload } from "@/components/ShopLogoUpload";
 import { cn } from "@/lib/utils";
 import type { BusinessType } from "@/types";
@@ -94,12 +95,11 @@ export function ShopOnboarding() {
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-              <Store className="h-5 w-5" />
-            </div>
+            <BrandIcon className="h-10 w-10 drop-shadow-xs" />
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                QuiteLedger
+              <h1 className="text-lg font-bold tracking-tight">
+                <span className="text-[#0F1628]">Quite</span>
+                <span className="text-[#018C65]">Ledger</span>
               </h1>
               <p className="text-xs text-slate-500">
                 Signed in as {user?.email}

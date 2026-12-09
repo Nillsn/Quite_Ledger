@@ -3,16 +3,38 @@ import { Providers } from "@/components/Providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "QuiteLedger — Shop Inventory, Sales & Due Ledger",
+  title: {
+    default: "QuiteLedger — Shop Inventory, Sales & Due Ledger",
+    template: "%s | QuiteLedger",
+  },
   description:
     "Mobile-first inventory, billing, and customer credit ledger for independent shops.",
+  applicationName: "QuiteLedger",
+  appleWebApp: {
+    capable: true,
+    title: "QuiteLedger",
+    statusBarStyle: "default",
+  },
+  openGraph: {
+    title: "QuiteLedger — Shop Inventory, Sales & Due Ledger",
+    description:
+      "Mobile-first inventory, billing, and customer credit ledger for independent shops.",
+    siteName: "QuiteLedger",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "QuiteLedger — Shop Inventory, Sales & Due Ledger",
+    description:
+      "Mobile-first inventory, billing, and customer credit ledger for independent shops.",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#059669",
+  themeColor: "#018C65",
 };
 
 export default function RootLayout({

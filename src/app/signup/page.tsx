@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Loader2, Lock, Mail, Store, User } from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
 import { toast } from "sonner";
 import { mapFirebaseAuthError, useAuth } from "@/context/AuthContext";
+import { BrandIcon } from "@/components/BrandLogo";
 import { FirebaseConfigNotice } from "@/components/FirebaseConfigNotice";
 
 export default function SignUpPage() {
@@ -63,11 +64,10 @@ export default function SignUpPage() {
     <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
-            <Store className="h-6 w-6" />
-          </div>
+          <BrandIcon className="h-14 w-14 drop-shadow-sm" title="QuiteLedger" />
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
-            Create your QuiteLedger account
+            Create your <span className="text-[#0F1628]">Quite</span>
+            <span className="text-[#018C65]">Ledger</span> account
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             Set up your business ledger in under a minute.

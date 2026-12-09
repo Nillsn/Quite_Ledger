@@ -25,6 +25,7 @@ import { getBusinessTypeLabel } from "@/lib/shop-service";
 import { cn } from "@/lib/utils";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RoleBadge } from "@/components/RoleBadge";
+import { BrandLogo } from "@/components/BrandLogo";
 
 interface NavItem {
   href: string;
@@ -133,13 +134,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           )}
         >
           {!collapsed && (
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-                <Store className="h-4 w-4" />
-              </div>
-              <span className="text-base font-bold tracking-tight text-slate-900">
-                QuiteLedger
-              </span>
+            <Link href="/" className="flex items-center">
+              <BrandLogo size="sm" />
             </Link>
           )}
           <button
@@ -317,9 +313,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </div>
             </Link>
           ) : (
-            <span className="text-sm font-bold text-slate-900">
-              QuiteLedger
-            </span>
+            <Link href="/" className="flex items-center">
+              <BrandLogo size="sm" />
+            </Link>
           )}
 
           <div className="flex shrink-0 items-center gap-2">
