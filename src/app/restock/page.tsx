@@ -29,7 +29,8 @@ import { cn, formatCurrency, formatDisplayDate } from "@/lib/utils";
 import type { Category, Product, StockHistory } from "@/types";
 
 export default function RestockPage() {
-  const { shop, user } = useAuth();
+  const { shop, user, hasPermission } = useAuth();
+  const canRestockInventory = hasPermission("canRestockInventory");
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -411,8 +412,15 @@ export default function RestockPage() {
                   <div className="flex shrink-0 items-center justify-end">
                     <button
                       type="button"
-                      onClick={() => setSelectedProduct(product)}
-                      className="ql-tap inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 sm:w-auto"
+                      disabled={!canRestockInventory}
+                      onClick={() => {
+                        if (!canRestockInventory) {
+                          toast.error("Your role does not allow restocking inventory.");
+                          return;
+                        }
+                        setSelectedProduct(product);
+                      }}
+                      className="ql-tap inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                     >
                       <PackageCheck className="h-4 w-4" />
                       Restock

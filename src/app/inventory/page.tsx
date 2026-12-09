@@ -63,7 +63,9 @@ function InventoryContent({
 }: {
   initialFilter?: AlertFilterTab;
 }) {
-  const { shop, user } = useAuth();
+  const { shop, user, hasPermission } = useAuth();
+  const canDeleteProducts = hasPermission("canDeleteProducts");
+  const canRestockInventory = hasPermission("canRestockInventory");
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -259,6 +261,10 @@ function InventoryContent({
 
   const handleConfirmDelete = async () => {
     if (!shop?.id || !confirmDeleteProduct) return;
+    if (!canDeleteProducts) {
+      toast.error("Your role does not have permission to delete products.");
+      return;
+    }
     setDeletingProductId(confirmDeleteProduct.id);
     try {
       await deleteProduct(shop.id, confirmDeleteProduct.id);
@@ -673,19 +679,21 @@ function InventoryContent({
                     </div>
 
                     <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setRestockProduct(product)}
-                        className={cn(
-                          "ql-tap inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition",
-                          alerts.stock.isLowOrOut
-                            ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
-                            : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                        )}
-                      >
-                        <PackageCheck className="h-3.5 w-3.5" />
-                        Restock
-                      </button>
+                      {canRestockInventory && (
+                        <button
+                          type="button"
+                          onClick={() => setRestockProduct(product)}
+                          className={cn(
+                            "ql-tap inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition",
+                            alerts.stock.isLowOrOut
+                              ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
+                              : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          )}
+                        >
+                          <PackageCheck className="h-3.5 w-3.5" />
+                          Restock
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => openEditProduct(product)}
@@ -694,14 +702,16 @@ function InventoryContent({
                         <Pencil className="h-3.5 w-3.5" />
                         Edit
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteProduct(product)}
-                        className="ql-tap inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
-                      </button>
+                      {canDeleteProducts && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteProduct(product)}
+                          className="ql-tap inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -805,7 +815,7 @@ function InventoryContent({
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 text-right">
                           <div className="inline-flex items-center justify-end gap-1">
-                            {alerts.stock.isLowOrOut && (
+                            {canRestockInventory && alerts.stock.isLowOrOut && (
                               <button
                                 type="button"
                                 onClick={() => setRestockProduct(product)}
@@ -825,15 +835,17 @@ function InventoryContent({
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteProduct(product)}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                              aria-label={`Delete ${product.name}`}
-                              title="Delete product"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                            {canDeleteProducts && (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteProduct(product)}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                aria-label={`Delete ${product.name}`}
+                                title="Delete product"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

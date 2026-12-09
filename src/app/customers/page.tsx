@@ -25,7 +25,7 @@ import type { Customer } from "@/types";
 type CustomerFilter = "all" | "has_due";
 
 export default function CustomersPage() {
-  const { shop, role } = useAuth();
+  const { shop, role, hasPermission } = useAuth();
   const {
     customers,
     totalOutstandingDue,
@@ -38,7 +38,10 @@ export default function CustomersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
-  const canEditCustomers = role === "admin" || role === "super_admin" || Boolean(shop);
+  const canEditCustomers =
+    (role === "admin" || role === "super_admin" || Boolean(shop)) &&
+    hasPermission("canManageCustomers");
+  const canCollectDue = hasPermission("canCollectDue");
   const currency = shop?.currency ?? "BDT";
 
   const totalBilledAll = useMemo(
@@ -88,14 +91,16 @@ export default function CustomersPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => openCollectDueModal()}
-              className="ql-tap inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
-            >
-              <Banknote className="h-4 w-4" />
-              Collect Due
-            </button>
+            {canCollectDue && (
+              <button
+                type="button"
+                onClick={() => openCollectDueModal()}
+                className="ql-tap inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
+              >
+                <Banknote className="h-4 w-4" />
+                Collect Due
+              </button>
+            )}
 
             {canEditCustomers && (
               <button
@@ -321,7 +326,7 @@ export default function CustomersPage() {
                           Edit
                         </button>
                       )}
-                      {customer.currentDue > 0 && (
+                      {canCollectDue && customer.currentDue > 0 && (
                         <button
                           type="button"
                           onClick={() =>
@@ -410,7 +415,7 @@ export default function CustomersPage() {
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-right">
                           <div className="inline-flex items-center justify-end gap-1.5">
-                            {customer.currentDue > 0 && (
+                            {canCollectDue && customer.currentDue > 0 && (
                               <button
                                 type="button"
                                 onClick={() =>

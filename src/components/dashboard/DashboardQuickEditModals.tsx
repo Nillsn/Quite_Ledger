@@ -12,6 +12,8 @@ import {
 import { toast } from "sonner";
 import { AlertBadges } from "@/components/inventory/AlertBadges";
 import { ModalSheet } from "@/components/ui/ModalSheet";
+import { useAuth } from "@/context/AuthContext";
+import { safeRecordAuditLog } from "@/lib/audit-service";
 import {
   DUE_PAYMENT_METHOD_OPTIONS,
   toLocalCalendarDate,
@@ -177,6 +179,7 @@ export function EditStockEntryModal({
   shopId,
   currency,
 }: EditStockEntryModalProps) {
+  const { user, member, role } = useAuth();
   const [quantityAdded, setQuantityAdded] = useState(
     entry ? String(entry.quantityAdded) : ""
   );
@@ -217,6 +220,25 @@ export function EditStockEntryModal({
         expiryDate: expiryDate.trim() || undefined,
         note: note.trim() || undefined,
       });
+      if (user) {
+        safeRecordAuditLog({
+          shopId,
+          action: "stock.edited",
+          actorUid: user.uid,
+          actorName: member?.displayName || user.displayName || user.email || "Admin",
+          actorRole: role,
+          targetId: entry.id,
+          targetLabel: entry.productName,
+          summary: `Edited stock-in entry for "${entry.productName}" (qty ${entry.quantityAdded} -> ${qty}).`,
+          metadata: {
+            productId: entry.productId,
+            previousQty: entry.quantityAdded,
+            newQty: qty,
+            previousCost: entry.costPrice,
+            newCost: cost,
+          },
+        });
+      }
       toast.success(`Updated stock-in entry for "${entry.productName}".`);
       onClose();
     } catch (err) {
@@ -394,6 +416,7 @@ export function EditDuePaymentModal({
   currency,
   customers,
 }: EditDuePaymentModalProps) {
+  const { member, role, user } = useAuth();
   const [amount, setAmount] = useState(payment ? String(payment.amount) : "");
   const [paymentDate, setPaymentDate] = useState(
     payment ? toLocalCalendarDate(payment.paidAt) : ""
@@ -440,6 +463,22 @@ export function EditDuePaymentModal({
         paymentMethod,
         note: note.trim() || undefined,
         userId,
+      });
+      safeRecordAuditLog({
+        shopId,
+        action: "due.edited",
+        actorUid: userId,
+        actorName: member?.displayName || user?.displayName || user?.email || "Admin",
+        actorRole: role,
+        targetId: payment.id,
+        targetLabel: payment.customerName || customer?.name || payment.customerId,
+        summary: `Edited due collection for ${payment.customerName || customer?.name || "customer"} (${payment.amount} -> ${numericAmount}).`,
+        metadata: {
+          customerId: payment.customerId,
+          previousAmount: payment.amount,
+          newAmount: numericAmount,
+          paymentMethod,
+        },
       });
       toast.success("Updated due collection record.");
       onClose();

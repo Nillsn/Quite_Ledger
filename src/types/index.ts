@@ -6,6 +6,41 @@ export type MemberRole = "admin" | "super_admin";
 export type MemberStatus = "active" | "invited" | "disabled";
 export type InviteStatus = "active" | "used" | "revoked";
 
+export type PermissionKey =
+  | "canCreateSales"
+  | "canEditSales"
+  | "canDeleteProducts"
+  | "canRestockInventory"
+  | "canManageCustomers"
+  | "canCollectDue"
+  | "canExportReports";
+
+export type MemberPermissions = Record<PermissionKey, boolean>;
+
+export type AuditAction =
+  | "member.created"
+  | "member.disabled"
+  | "member.enabled"
+  | "member.permissions_updated"
+  | "member.removed"
+  | "invite.created"
+  | "invite.revoked"
+  | "invite.redeemed"
+  | "shop.updated"
+  | "sale.edited"
+  | "stock.edited"
+  | "due.edited"
+  | "data.exported";
+
+export type AuditCategory =
+  | "team"
+  | "invites"
+  | "shop"
+  | "sales"
+  | "inventory"
+  | "dues"
+  | "exports";
+
 export type StockChangeType =
   | "initial"
   | "restock"
@@ -63,8 +98,24 @@ export interface ShopMember {
   isOriginalOwner: boolean;
   status: MemberStatus;
   inviteCode?: string;
+  permissions?: Partial<MemberPermissions>;
   joinedAt: string;
   updatedAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  shopId: string;
+  action: AuditAction;
+  category: AuditCategory;
+  actorUid: string;
+  actorName: string;
+  actorRole: MemberRole;
+  targetId?: string;
+  targetLabel?: string;
+  summary: string;
+  metadata?: Record<string, string | number | boolean | null>;
+  createdAt: string;
 }
 
 export interface ShopInvite {

@@ -3,13 +3,14 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DatabaseBackup, ShieldCheck, Store } from "lucide-react";
+import { DatabaseBackup, LayoutGrid, ShieldCheck, Store } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { href: "/settings", label: "Shop Profile", icon: Store },
   { href: "/settings/team", label: "Team & Admins", icon: ShieldCheck },
   { href: "/settings/reset", label: "Backup & Reset", icon: DatabaseBackup },
+  { href: "/admin", label: "Admin Panel", icon: LayoutGrid },
 ];
 
 export function SettingsNav() {

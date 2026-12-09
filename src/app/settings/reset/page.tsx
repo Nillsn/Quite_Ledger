@@ -27,6 +27,7 @@ import { RoleBadge } from "@/components/RoleBadge";
 import { SettingsNav } from "@/components/settings/SettingsNav";
 import { useAuth } from "@/context/AuthContext";
 import { getTodayISODate } from "@/lib/alerts";
+import { safeRecordAuditLog } from "@/lib/audit-service";
 import {
   evaluateResetPermission,
   executeShopReset,
@@ -97,7 +98,8 @@ function getBackupFormatDescription(format: BackupFormat, dateStr: string): stri
 }
 
 function ResetDataContent({ shop }: { shop: Shop }) {
-  const { user, member, role } = useAuth();
+  const { user, member, role, hasPermission } = useAuth();
+  const canExportReports = hasPermission("canExportReports");
 
   const [members, setMembers] = useState<ShopMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
@@ -188,11 +190,31 @@ function ResetDataContent({ shop }: { shop: Shop }) {
   const todayDate = getTodayISODate();
 
   const handleManualBackup = async () => {
+    if (!canExportReports) {
+      toast.error("Your role does not have permission to export backups.");
+      return;
+    }
     setBackingUp(true);
     try {
       const result = await exportShopBackup(shop.id, backupFormat);
       if (!result.cancelled) {
         setLastBackup(result);
+        if (user) {
+          safeRecordAuditLog({
+            shopId: shop.id,
+            action: "data.exported",
+            actorUid: user.uid,
+            actorName: member?.displayName || user.displayName || user.email || "Admin",
+            actorRole: role,
+            targetLabel: result.filesDownloaded.join(", "),
+            summary: `Exported ${backupFormat.toUpperCase()} full shop backup.`,
+            metadata: {
+              format: backupFormat,
+              products: result.counts.products,
+              sales: result.counts.sales,
+            },
+          });
+        }
         toast.success(
           `Backup ready: ${result.filesDownloaded.join(" & ")}`
         );
@@ -528,7 +550,7 @@ function ResetDataContent({ shop }: { shop: Shop }) {
           <button
             type="button"
             onClick={handleManualBackup}
-            disabled={backingUp || resetting}
+            disabled={backingUp || resetting || !canExportReports}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {backingUp ? (

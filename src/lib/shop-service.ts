@@ -24,7 +24,9 @@ import {
 import { getFirebaseDb, getFirebaseDbLite } from "@/lib/firebase";
 import type {
   BusinessType,
+  MemberPermissions,
   MemberRole,
+  PermissionKey,
   Shop,
   ShopMember,
   UserProfile,
@@ -184,6 +186,7 @@ export const shopPaths = {
   sales: (shopId: string) => `shops/${shopId}/sales`,
   customers: (shopId: string) => `shops/${shopId}/customers`,
   duePayments: (shopId: string) => `shops/${shopId}/duePayments`,
+  auditLogs: (shopId: string) => `shops/${shopId}/auditLogs`,
 };
 
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
@@ -238,6 +241,34 @@ export async function getShopById(shopId: string): Promise<Shop | null> {
   return snap.data() as Shop;
 }
 
+const PERMISSION_KEYS: PermissionKey[] = [
+  "canCreateSales",
+  "canEditSales",
+  "canDeleteProducts",
+  "canRestockInventory",
+  "canManageCustomers",
+  "canCollectDue",
+  "canExportReports",
+];
+
+function normalizePermissionsMap(
+  rawPerms: unknown
+): Partial<MemberPermissions> | undefined {
+  if (!rawPerms || typeof rawPerms !== "object" || Array.isArray(rawPerms)) {
+    return undefined;
+  }
+  const source = rawPerms as Record<string, unknown>;
+  const cleaned: Partial<MemberPermissions> = {};
+  let hasAny = false;
+  for (const key of PERMISSION_KEYS) {
+    if (typeof source[key] === "boolean") {
+      cleaned[key] = source[key];
+      hasAny = true;
+    }
+  }
+  return hasAny ? cleaned : undefined;
+}
+
 export function normalizeMemberRecord(
   raw: Record<string, unknown>,
   shop?: Shop | null
@@ -256,6 +287,8 @@ export function normalizeMemberRecord(
         ? "admin"
         : "admin";
 
+  const permissions = normalizePermissionsMap(raw.permissions);
+
   return {
     id: String(raw.id ?? uid),
     shopId: String(raw.shopId ?? shop?.id ?? ""),
@@ -270,6 +303,7 @@ export function normalizeMemberRecord(
     ...(typeof raw.inviteCode === "string" && raw.inviteCode
       ? { inviteCode: raw.inviteCode }
       : {}),
+    ...(permissions ? { permissions } : {}),
     joinedAt: String(raw.joinedAt ?? new Date().toISOString()),
     updatedAt: String(raw.updatedAt ?? new Date().toISOString()),
   };
@@ -414,6 +448,12 @@ async function resolvePrimaryShopAndMember(
     )
   );
 
+  let disabledFallback: {
+    shop: Shop;
+    memberRaw: Record<string, unknown> | null;
+    member: ShopMember | null;
+  } | null = null;
+
   for (const candidateId of candidateShopIds) {
     const [shopSnap, memberSnap] = await Promise.all([
       getDocWithCacheFallback(doc(db, "shops", candidateId)),
@@ -428,6 +468,13 @@ async function resolvePrimaryShopAndMember(
     if (member.status === "active") {
       return { shop, memberRaw, member };
     }
+    if (member.status === "disabled" && !disabledFallback) {
+      disabledFallback = { shop, memberRaw, member };
+    }
+  }
+
+  if (disabledFallback) {
+    return disabledFallback;
   }
 
   // Fallback query in case user profile wasn't linked yet
@@ -467,6 +514,14 @@ export async function resolveUserShopContext(params: {
 
   if (!resolved) {
     return { profile, shop: null, member: null };
+  }
+
+  if (resolved.member?.status === "disabled") {
+    return {
+      profile,
+      shop: resolved.shop,
+      member: resolved.member,
+    };
   }
 
   const syncedMember = await syncLegacyOwnerMembership({

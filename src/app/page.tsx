@@ -90,7 +90,7 @@ const MONTH_OPTIONS = [
 ];
 
 export default function DashboardPage() {
-  const { user, shop, role } = useAuth();
+  const { user, shop, role, hasPermission } = useAuth();
   const {
     customers,
     totalOutstandingDue,
@@ -230,6 +230,10 @@ export default function DashboardPage() {
   const loading = Boolean(shop?.id) && loadedShopId !== shop?.id;
   const currency = shop?.currency ?? "BDT";
   const canQuickEdit = role === "admin" || role === "super_admin";
+  const canCreateSales = hasPermission("canCreateSales");
+  const canEditSales = hasPermission("canEditSales");
+  const canRestockInventory = hasPermission("canRestockInventory");
+  const canCollectDue = hasPermission("canCollectDue");
   const todayISO = getTodayISODate();
   const currentMonthISO = getCurrentMonthISO();
 
@@ -546,7 +550,17 @@ export default function DashboardPage() {
           <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4 select-none sm:grid-cols-4">
             <Link
               href="/sales"
-              className="ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700"
+              aria-disabled={!canCreateSales}
+              onClick={(e) => {
+                if (!canCreateSales) {
+                  e.preventDefault();
+                  toast.error("Your role does not allow creating new sales.");
+                }
+              }}
+              className={cn(
+                "ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700",
+                !canCreateSales && "opacity-55"
+              )}
             >
               <Plus className="h-4 w-4 shrink-0 stroke-[2.5]" />
               <span>New Sale</span>
@@ -554,8 +568,17 @@ export default function DashboardPage() {
 
             <button
               type="button"
-              onClick={() => setAddStockLauncherOpen(true)}
-              className="ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-3 text-sm font-semibold text-slate-800 hover:border-sky-200 hover:bg-sky-50/60"
+              onClick={() => {
+                if (!canRestockInventory) {
+                  toast.error("Your role does not allow restocking inventory.");
+                  return;
+                }
+                setAddStockLauncherOpen(true);
+              }}
+              className={cn(
+                "ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-3 text-sm font-semibold text-slate-800 hover:border-sky-200 hover:bg-sky-50/60",
+                !canRestockInventory && "opacity-55"
+              )}
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
                 <PackagePlus className="h-4 w-4" />
@@ -565,8 +588,17 @@ export default function DashboardPage() {
 
             <button
               type="button"
-              onClick={() => openCollectDueModal()}
-              className="ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-3 text-sm font-semibold text-slate-800 hover:border-emerald-200 hover:bg-emerald-50/60"
+              onClick={() => {
+                if (!canCollectDue) {
+                  toast.error("Your role does not allow collecting dues.");
+                  return;
+                }
+                openCollectDueModal();
+              }}
+              className={cn(
+                "ql-tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-3 text-sm font-semibold text-slate-800 hover:border-emerald-200 hover:bg-emerald-50/60",
+                !canCollectDue && "opacity-55"
+              )}
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
                 <Banknote className="h-4 w-4" />
@@ -1000,6 +1032,9 @@ export default function DashboardPage() {
               items={activityItems}
               currency={currency}
               canQuickEdit={canQuickEdit}
+              canEditSales={canEditSales}
+              canEditStock={canRestockInventory}
+              canEditDue={canCollectDue}
               typeFilter={activityTypeFilter}
               onTypeFilterChange={setActivityTypeFilter}
               onlySelectedPeriod={onlySelectedPeriod}

@@ -39,7 +39,7 @@ function CustomerDetailContent() {
   const searchParams = useSearchParams();
   const customerId = searchParams.get("id")?.trim() || "";
 
-  const { shop, role } = useAuth();
+  const { shop, role, hasPermission } = useAuth();
   const { openCollectDueModal } = useDueCollection();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -54,7 +54,9 @@ function CustomerDetailContent() {
   const loading = Boolean(currentKey) && loadedKey !== currentKey;
   const currency = shop?.currency ?? "BDT";
   const canEditCustomers =
-    role === "admin" || role === "super_admin" || Boolean(shop);
+    (role === "admin" || role === "super_admin" || Boolean(shop)) &&
+    hasPermission("canManageCustomers");
+  const canCollectDue = hasPermission("canCollectDue");
 
   useEffect(() => {
     if (!shop?.id || !customerId) return;
@@ -300,20 +302,22 @@ function CustomerDetailContent() {
               Edit Profile
             </button>
           )}
-          <button
-            type="button"
-            onClick={() =>
-              openCollectDueModal({
-                customerId: customer.id,
-                lockCustomer: true,
-              })
-            }
-            disabled={summary.currentDue <= 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
-          >
-            <Banknote className="h-4 w-4" />
-            Collect Due
-          </button>
+          {canCollectDue && (
+            <button
+              type="button"
+              onClick={() =>
+                openCollectDueModal({
+                  customerId: customer.id,
+                  lockCustomer: true,
+                })
+              }
+              disabled={summary.currentDue <= 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+            >
+              <Banknote className="h-4 w-4" />
+              Collect Due
+            </button>
+          )}
         </div>
       </section>
 

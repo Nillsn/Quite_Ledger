@@ -14,7 +14,9 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
 import { getStartOfMonthISODate, getTodayISODate } from "@/lib/alerts";
+import { safeRecordAuditLog } from "@/lib/audit-service";
 import {
   PAYMENT_METHOD_OPTIONS,
   deleteSaleTransaction,
@@ -86,6 +88,7 @@ export function SalesHistorySection({
   categories,
   customers,
 }: SalesHistorySectionProps) {
+  const { hasPermission, member, user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [datePreset, setDatePreset] = useState<DatePreset>("all");
   const [fromDate, setFromDate] = useState("");
@@ -102,7 +105,8 @@ export function SalesHistorySection({
   const [confirmDeleteSale, setConfirmDeleteSale] = useState<Sale | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const canModifySales = role === "admin" || role === "super_admin";
+  const canModifySales =
+    (role === "admin" || role === "super_admin") && hasPermission("canEditSales");
 
   const applyDatePreset = (preset: DatePreset) => {
     setDatePreset(preset);
@@ -198,6 +202,21 @@ export function SalesHistorySection({
         shopId,
         saleId: confirmDeleteSale.id,
         userId,
+      });
+      safeRecordAuditLog({
+        shopId,
+        action: "sale.edited",
+        actorUid: userId,
+        actorName: member?.displayName || user?.displayName || user?.email || "Admin",
+        actorRole: role,
+        targetId: confirmDeleteSale.id,
+        targetLabel: confirmDeleteSale.invoiceNumber,
+        summary: `Deleted & reversed sale ${confirmDeleteSale.invoiceNumber} (${formatCurrency(confirmDeleteSale.totalRevenue, currency)}).`,
+        metadata: {
+          operation: "deleted_and_reversed",
+          invoiceNumber: confirmDeleteSale.invoiceNumber,
+          reversedRevenue: confirmDeleteSale.totalRevenue,
+        },
       });
       toast.success(
         `Deleted ${confirmDeleteSale.invoiceNumber} and restored stock/customer balances.`

@@ -71,10 +71,10 @@ export function ShopLogoUpload({
           disabled={disabled || compressing}
           onClick={() => inputRef.current?.click()}
           className={cn(
-            "relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition-colors",
+            "relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition-all duration-200",
             value
-              ? "border-emerald-300 bg-white"
-              : "border-slate-300 bg-slate-50 hover:border-emerald-400 hover:bg-emerald-50/40",
+              ? "border-emerald-300/90 bg-white shadow-xs"
+              : "border-slate-200/90 bg-slate-50/60 hover:border-emerald-400/80 hover:bg-emerald-50/40",
             (disabled || compressing) && "opacity-60 cursor-not-allowed"
           )}
           aria-label="Upload shop logo"
@@ -112,7 +112,7 @@ export function ShopLogoUpload({
               type="button"
               disabled={disabled || compressing}
               onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-[0.99] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.99] disabled:opacity-50 sm:text-sm"
             >
               {value ? (
                 <>

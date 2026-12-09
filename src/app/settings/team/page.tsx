@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Check,
   Copy,
   Crown,
@@ -28,6 +30,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { RoleBadge } from "@/components/RoleBadge";
 import { SettingsNav } from "@/components/settings/SettingsNav";
 import { mapFirebaseAuthError, useAuth } from "@/context/AuthContext";
+import { safeRecordAuditLog } from "@/lib/audit-service";
 import { getFirebaseDb } from "@/lib/firebase";
 import { normalizeMemberRecord, shopPaths } from "@/lib/shop-service";
 import {
@@ -163,6 +166,20 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
       setAdminEmail("");
       setAdminPassword("");
 
+      if (user) {
+        safeRecordAuditLog({
+          shopId: shop.id,
+          action: "member.created",
+          actorUid: user.uid,
+          actorName: member?.displayName || user.displayName || user.email || "Admin",
+          actorRole: autoPromoted ? "super_admin" : role,
+          targetId: created.uid,
+          targetLabel: created.displayName || created.email,
+          summary: `Created admin account for ${created.displayName || created.email}.`,
+          metadata: { email: created.email, autoPromotedOwner: autoPromoted },
+        });
+      }
+
       if (autoPromoted) {
         toast.success(
           `${created.displayName ?? created.email} added as Admin. Your account has been promoted to Super Admin!`
@@ -200,6 +217,17 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
         createdByUid: user.uid,
         createdByEmail: user.email ?? "",
       });
+      safeRecordAuditLog({
+        shopId: shop.id,
+        action: "invite.created",
+        actorUid: user.uid,
+        actorName: member?.displayName || user.displayName || user.email || "Admin",
+        actorRole: role,
+        targetId: invite.code,
+        targetLabel: invite.code,
+        summary: `Generated single-use invite code ${invite.code}.`,
+        metadata: { code: invite.code, expiresAt: invite.expiresAt },
+      });
       toast.success(`Invite code ${invite.code} generated.`);
     } catch (err) {
       const message =
@@ -227,6 +255,19 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
     setRevokingCode(code);
     try {
       await revokeShopInvite(code);
+      if (user) {
+        safeRecordAuditLog({
+          shopId: shop.id,
+          action: "invite.revoked",
+          actorUid: user.uid,
+          actorName: member?.displayName || user.displayName || user.email || "Admin",
+          actorRole: role,
+          targetId: code,
+          targetLabel: code,
+          summary: `Revoked active invite code ${code}.`,
+          metadata: { code },
+        });
+      }
       toast.success(`Invite code ${code} revoked.`);
     } catch (err) {
       const message =
@@ -245,6 +286,17 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
         shopId: shop.id,
         targetUid: pendingRemoveMember.uid,
         actorUid: user.uid,
+      });
+      safeRecordAuditLog({
+        shopId: shop.id,
+        action: "member.removed",
+        actorUid: user.uid,
+        actorName: member?.displayName || user.displayName || user.email || "Admin",
+        actorRole: role,
+        targetId: pendingRemoveMember.uid,
+        targetLabel: pendingRemoveMember.displayName || pendingRemoveMember.email,
+        summary: `Removed admin ${pendingRemoveMember.displayName || pendingRemoveMember.email} from ${shop.name}.`,
+        metadata: { removedEmail: pendingRemoveMember.email },
       });
       toast.success(
         `${pendingRemoveMember.displayName ?? pendingRemoveMember.email} was removed from the shop.`
@@ -287,6 +339,26 @@ function TeamAdminContent({ shop }: { shop: Shop }) {
           </p>
         </div>
         <SettingsNav />
+      </div>
+
+      {/* Upgrade Callout to Full Admin Control Center */}
+      <div className="flex flex-col gap-3 rounded-3xl border border-emerald-200/80 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div>
+          <p className="font-display text-sm font-bold text-slate-900">
+            New: Full Admin Control Center Available
+          </p>
+          <p className="mt-0.5 text-xs text-slate-600">
+            Access Staff Performance analytics, Granular Permissions, Live
+            Suspend toggles, Immutable Audit Logs, and 1-Click CSV/JSON Backups.
+          </p>
+        </div>
+        <Link
+          href="/admin"
+          className="ql-tap inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+        >
+          Open Admin Panel
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </div>
 
       {/* Auto-Promotion Explainer for Sole Original Owner */}

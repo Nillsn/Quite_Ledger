@@ -13,8 +13,204 @@ import {
   where,
 } from "firebase/firestore";
 import { createSecondaryAuthUser, getFirebaseDb } from "@/lib/firebase";
+import { safeRecordAuditLog } from "@/lib/audit-service";
 import { normalizeMemberRecord, shopPaths } from "@/lib/shop-service";
-import type { Shop, ShopInvite, ShopMember } from "@/types";
+import type {
+  MemberPermissions,
+  MemberStatus,
+  PermissionKey,
+  Shop,
+  ShopInvite,
+  ShopMember,
+} from "@/types";
+
+export const DEFAULT_MEMBER_PERMISSIONS: MemberPermissions = {
+  canCreateSales: true,
+  canEditSales: true,
+  canDeleteProducts: true,
+  canRestockInventory: true,
+  canManageCustomers: true,
+  canCollectDue: true,
+  canExportReports: true,
+};
+
+export const PERMISSION_DEFINITIONS: Array<{
+  key: PermissionKey;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    key: "canCreateSales",
+    label: "Create Sales / POS",
+    shortLabel: "POS Sales",
+    description: "Create new invoices and process walk-in or credit bills.",
+  },
+  {
+    key: "canEditSales",
+    label: "Edit & Reverse Sales",
+    shortLabel: "Edit Sales",
+    description: "Modify past sales invoices or reverse/delete transactions.",
+  },
+  {
+    key: "canRestockInventory",
+    label: "Restock & Adjust Stock",
+    shortLabel: "Restock",
+    description: "Restock items, add inventory batches, and edit stock-in logs.",
+  },
+  {
+    key: "canDeleteProducts",
+    label: "Delete Products",
+    shortLabel: "Delete Items",
+    description: "Remove products from the active catalog.",
+  },
+  {
+    key: "canManageCustomers",
+    label: "Manage Customers",
+    shortLabel: "Customers",
+    description: "Create and edit customer directory profiles.",
+  },
+  {
+    key: "canCollectDue",
+    label: "Collect & Edit Dues",
+    shortLabel: "Collect Due",
+    description: "Record due payments and edit historical due collections.",
+  },
+  {
+    key: "canExportReports",
+    label: "Export Reports & Backups",
+    shortLabel: "Exports",
+    description: "Export CSV/PDF customer statements and download shop backups.",
+  },
+];
+
+export const PERMISSION_PRESETS: Array<{
+  id: string;
+  label: string;
+  description: string;
+  permissions: MemberPermissions;
+}> = [
+  {
+    id: "full",
+    label: "Full Operational Access",
+    description: "All operational permissions enabled (default).",
+    permissions: { ...DEFAULT_MEMBER_PERMISSIONS },
+  },
+  {
+    id: "cashier",
+    label: "POS & Due Cashier",
+    description: "Create sales, manage customers, and collect dues. No deletes or exports.",
+    permissions: {
+      canCreateSales: true,
+      canEditSales: false,
+      canDeleteProducts: false,
+      canRestockInventory: false,
+      canManageCustomers: true,
+      canCollectDue: true,
+      canExportReports: false,
+    },
+  },
+  {
+    id: "inventory",
+    label: "Inventory & Restock Manager",
+    description: "Restock inventory, manage catalog, and export reports.",
+    permissions: {
+      canCreateSales: false,
+      canEditSales: false,
+      canDeleteProducts: true,
+      canRestockInventory: true,
+      canManageCustomers: false,
+      canCollectDue: false,
+      canExportReports: true,
+    },
+  },
+  {
+    id: "viewer",
+    label: "Read-Only Auditor",
+    description: "View dashboards and logs without modifying operational data.",
+    permissions: {
+      canCreateSales: false,
+      canEditSales: false,
+      canDeleteProducts: false,
+      canRestockInventory: false,
+      canManageCustomers: false,
+      canCollectDue: false,
+      canExportReports: true,
+    },
+  },
+];
+
+export function resolveMemberPermissions(
+  member: Pick<ShopMember, "role" | "isOriginalOwner" | "permissions"> | null | undefined
+): MemberPermissions {
+  if (!member) {
+    return {
+      canCreateSales: false,
+      canEditSales: false,
+      canDeleteProducts: false,
+      canRestockInventory: false,
+      canManageCustomers: false,
+      canCollectDue: false,
+      canExportReports: false,
+    };
+  }
+  if (member.role === "super_admin" || member.isOriginalOwner) {
+    return { ...DEFAULT_MEMBER_PERMISSIONS };
+  }
+  return {
+    ...DEFAULT_MEMBER_PERMISSIONS,
+    ...(member.permissions ?? {}),
+  };
+}
+
+export function memberHasPermission(
+  member: ShopMember | null | undefined,
+  permissionKey: PermissionKey
+): boolean {
+  if (!member || member.status !== "active") return false;
+  if (member.role === "super_admin" || member.isOriginalOwner) return true;
+  return resolveMemberPermissions(member)[permissionKey];
+}
+
+export function generateTempPassword(length = 12): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%&*";
+  const all = upper + lower + digits + symbols;
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+
+  const chars = [
+    upper[bytes[0] % upper.length],
+    lower[bytes[1] % lower.length],
+    digits[bytes[2] % digits.length],
+    symbols[bytes[3] % symbols.length],
+  ];
+  for (let i = 4; i < length; i += 1) {
+    chars.push(all[bytes[i] % all.length]);
+  }
+  // Fisher-Yates shuffle
+  const shuffleBytes = new Uint8Array(chars.length);
+  crypto.getRandomValues(shuffleBytes);
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = shuffleBytes[i] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+export function formatInviteShareMessage(
+  shopName: string,
+  invite: ShopInvite
+): string {
+  const expiryText = new Date(invite.expiresAt).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+  return `You're invited to join "${shopName}" on QuiteLedger as an Admin.\n\nInvite Code: ${invite.code}\nExpires: ${expiryText}\n\nOpen QuiteLedger, sign up or sign in, and enter this one-time code during onboarding.`;
+}
 
 const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -53,6 +249,14 @@ export function canRemoveAdmin(
   return true;
 }
 
+export function canEditAdmin(
+  actor: ShopMember | null,
+  target: ShopMember,
+  actorUid?: string
+): boolean {
+  return canRemoveAdmin(actor, target, actorUid);
+}
+
 export function sortMembers(members: ShopMember[]): ShopMember[] {
   return [...members].sort((a, b) => {
     if (a.role === "super_admin" && b.role !== "super_admin") return -1;
@@ -80,8 +284,9 @@ export async function createAdminViaSecondaryApp(params: {
   email: string;
   password: string;
   displayName: string;
+  permissions?: MemberPermissions;
 }): Promise<{ member: ShopMember; autoPromoted: boolean }> {
-  const { shop, email, password, displayName } = params;
+  const { shop, email, password, displayName, permissions } = params;
   const trimmedName = displayName.trim();
   const trimmedEmail = email.trim();
 
@@ -141,6 +346,7 @@ export async function createAdminViaSecondaryApp(params: {
       role: "admin",
       isOriginalOwner: false,
       status: "active",
+      ...(permissions ? { permissions } : {}),
       joinedAt: now,
       updatedAt: now,
     };
@@ -406,6 +612,102 @@ export async function redeemShopInviteCode(params: {
     }
 
     return { shop, member: newMember, autoPromotedOwner };
+  }).then((result) => {
+    safeRecordAuditLog({
+      shopId: result.shop.id,
+      action: "invite.redeemed",
+      actorUid: params.uid,
+      actorName: params.displayName || params.email,
+      actorRole: "admin",
+      targetId: normalizedCode,
+      targetLabel: params.email,
+      summary: `${params.displayName || params.email} redeemed invite code ${normalizedCode}.`,
+      metadata: {
+        inviteCode: normalizedCode,
+        autoPromotedOwner: result.autoPromotedOwner,
+      },
+    });
+    return result;
+  });
+}
+
+export async function updateAdminMember(params: {
+  shopId: string;
+  targetUid: string;
+  actorUid: string;
+  displayName?: string;
+  status?: Extract<MemberStatus, "active" | "disabled">;
+  permissions?: MemberPermissions;
+}): Promise<ShopMember> {
+  const db = getFirebaseDb();
+  const { shopId, targetUid, actorUid, displayName, status, permissions } = params;
+  const now = new Date().toISOString();
+
+  return runTransaction(db, async (tx) => {
+    const actorMemberRef = doc(db, shopPaths.member(shopId, actorUid));
+    const targetMemberRef = doc(db, shopPaths.member(shopId, targetUid));
+
+    const [actorSnap, targetSnap] = await Promise.all([
+      tx.get(actorMemberRef),
+      tx.get(targetMemberRef),
+    ]);
+
+    if (!actorSnap.exists()) {
+      throw new Error("Your membership record could not be verified.");
+    }
+    const actor = normalizeMemberRecord(
+      actorSnap.data() as Record<string, unknown>
+    );
+    if (actor.status !== "active" || actor.role !== "super_admin") {
+      throw new Error("Only an active Super Admin can update admin accounts.");
+    }
+
+    if (!targetSnap.exists()) {
+      throw new Error("Team member not found.");
+    }
+    const target = normalizeMemberRecord(
+      targetSnap.data() as Record<string, unknown>
+    );
+    if (target.uid === actorUid) {
+      throw new Error("Use Shop Profile settings to edit your own name.");
+    }
+    if (target.role === "super_admin" || target.isOriginalOwner) {
+      throw new Error(
+        "A Super Admin or Original Owner account is protected and cannot be modified or disabled."
+      );
+    }
+
+    const updates: Record<string, unknown> = {
+      updatedAt: now,
+    };
+
+    const trimmedName = displayName?.trim();
+    if (displayName !== undefined) {
+      if (trimmedName && trimmedName.length < 2) {
+        throw new Error("Display name must be at least 2 characters.");
+      }
+      updates.displayName = trimmedName ?? "";
+    }
+    if (status !== undefined) {
+      updates.status = status;
+    }
+    if (permissions !== undefined) {
+      updates.permissions = permissions;
+    }
+
+    tx.update(targetMemberRef, updates);
+
+    return {
+      ...target,
+      ...(displayName !== undefined
+        ? trimmedName
+          ? { displayName: trimmedName }
+          : { displayName: undefined }
+        : {}),
+      ...(status !== undefined ? { status } : {}),
+      ...(permissions !== undefined ? { permissions } : {}),
+      updatedAt: now,
+    };
   });
 }
 

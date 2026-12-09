@@ -40,9 +40,17 @@ import {
 } from "@/lib/shop-service";
 import {
   canManageTeam as checkCanManageTeam,
+  memberHasPermission,
   redeemShopInviteCode,
 } from "@/lib/team-service";
-import type { MemberRole, Shop, ShopMember, UserProfile } from "@/types";
+import { safeRecordAuditLog } from "@/lib/audit-service";
+import type {
+  MemberRole,
+  PermissionKey,
+  Shop,
+  ShopMember,
+  UserProfile,
+} from "@/types";
 
 interface AuthContextValue {
   user: User | null;
@@ -51,7 +59,10 @@ interface AuthContextValue {
   member: ShopMember | null;
   role: MemberRole | null;
   isSuperAdmin: boolean;
+  isOriginalOwner: boolean;
+  isSuspended: boolean;
   canManageTeam: boolean;
+  hasPermission: (key: PermissionKey) => boolean;
   authLoading: boolean;
   shopLoading: boolean;
   shopLoadError: string | null;
@@ -401,9 +412,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const updated = await updateShopProfile(shop.id, updates);
       setShop(updated);
+      if (user) {
+        safeRecordAuditLog({
+          shopId: shop.id,
+          action: "shop.updated",
+          actorUid: user.uid,
+          actorName:
+            member?.displayName ||
+            userProfile?.displayName ||
+            user.displayName ||
+            user.email ||
+            "Admin",
+          actorRole: member?.role ?? userProfile?.role ?? "admin",
+          targetId: shop.id,
+          targetLabel: updated.name,
+          summary: `Updated shop profile settings for ${updated.name}.`,
+          metadata: {
+            name: updated.name,
+            businessType: updated.businessType,
+            currency: updated.currency,
+            phone: updated.phone ?? "",
+            address: updated.address ?? "",
+            logoUpdated: updates.logoBase64 !== undefined,
+          },
+        });
+      }
       return updated;
     },
-    [shop]
+    [shop, user, member, userProfile]
   );
 
   const refreshShop = useCallback(async () => {
@@ -419,7 +455,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const role: MemberRole | null = member?.role ?? userProfile?.role ?? null;
   const isSuperAdmin = role === "super_admin";
+  const isOriginalOwner = Boolean(
+    member?.isOriginalOwner || (shop && user && shop.ownerId === user.uid)
+  );
+  const isSuspended = member?.status === "disabled";
   const canManageTeam = checkCanManageTeam(member, shop, user?.uid);
+  const hasPermission = useCallback(
+    (key: PermissionKey) => memberHasPermission(member, key),
+    [member]
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -429,7 +473,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       member,
       role,
       isSuperAdmin,
+      isOriginalOwner,
+      isSuspended,
       canManageTeam,
+      hasPermission,
       authLoading,
       shopLoading,
       shopLoadError,
@@ -450,7 +497,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       member,
       role,
       isSuperAdmin,
+      isOriginalOwner,
+      isSuspended,
       canManageTeam,
+      hasPermission,
       authLoading,
       shopLoading,
       shopLoadError,

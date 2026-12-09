@@ -49,6 +49,8 @@ service cloud.firestore {
     //   - isOriginalOwner: bool (required)
     //   - status: string (required, 'active' | 'invited' | 'disabled')
     //   - inviteCode: string (optional, 4..64 chars, present when joined via invite)
+    //   - permissions: map (optional; allowed bool keys: canCreateSales, canEditSales,
+    //     canDeleteProducts, canRestockInventory, canManageCustomers, canCollectDue, canExportReports)
     //   - joinedAt: string (required, ISO 8601 datetime, immutable)
     //   - updatedAt: string (required, ISO 8601 datetime)
     //
@@ -73,6 +75,7 @@ service cloud.firestore {
     //   - products/{productId}
     //   - stockHistory/{historyId}
     //   - duePayments/{paymentId}
+    //   - auditLogs/{logId} (immutable append-only activity audit trail)
     //
     // Subcollection: shops/{shopId}/sales
     // Document ID: {saleId}
@@ -137,6 +140,22 @@ service cloud.firestore {
     //   - receivedByName: string (optional, 0..100 chars)
     //   - paidAt: string (required, calendar date YYYY-MM-DD or ISO 8601 datetime)
     //   - createdAt: string (required, ISO 8601 datetime, immutable)
+    //
+    // Subcollection: shops/{shopId}/auditLogs (Immutable append-only)
+    // Document ID: {logId}
+    // Fields:
+    //   - id: string (required, matches {logId}, 1..128 chars)
+    //   - shopId: string (required, matches {shopId}, 1..128 chars)
+    //   - action: string (required, enum of 13 AuditAction values)
+    //   - category: string (required, 'team' | 'invites' | 'shop' | 'sales' | 'inventory' | 'dues' | 'exports')
+    //   - actorUid: string (required, matches request.auth.uid, 1..128 chars)
+    //   - actorName: string (required, 1..120 chars)
+    //   - actorRole: string (required, 'admin' | 'super_admin')
+    //   - targetId: string (optional, 0..128 chars)
+    //   - targetLabel: string (optional, 0..200 chars)
+    //   - summary: string (required, 1..500 chars)
+    //   - metadata: map (optional, <= 20 entries)
+    //   - createdAt: string (required, ISO 8601 datetime)
     //
     // ===============================================================
 
@@ -358,6 +377,22 @@ service cloud.firestore {
              isValidDateString(data.updatedAt);
     }
 
+    function isValidMemberPermissions(perms) {
+      return perms is map &&
+             perms.keys().hasOnly([
+               'canCreateSales', 'canEditSales', 'canDeleteProducts',
+               'canRestockInventory', 'canManageCustomers',
+               'canCollectDue', 'canExportReports'
+             ]) &&
+             (!('canCreateSales' in perms) || perms.canCreateSales is bool) &&
+             (!('canEditSales' in perms) || perms.canEditSales is bool) &&
+             (!('canDeleteProducts' in perms) || perms.canDeleteProducts is bool) &&
+             (!('canRestockInventory' in perms) || perms.canRestockInventory is bool) &&
+             (!('canManageCustomers' in perms) || perms.canManageCustomers is bool) &&
+             (!('canCollectDue' in perms) || perms.canCollectDue is bool) &&
+             (!('canExportReports' in perms) || perms.canExportReports is bool);
+    }
+
     function isValidShopMember(data, shopId, memberId) {
       return hasRequiredFields([
                'id', 'shopId', 'uid', 'email', 'role',
@@ -366,7 +401,7 @@ service cloud.firestore {
              hasOnlyAllowedFields([
                'id', 'shopId', 'uid', 'email', 'displayName',
                'role', 'isOriginalOwner', 'status', 'inviteCode',
-               'joinedAt', 'updatedAt'
+               'permissions', 'joinedAt', 'updatedAt'
              ]) &&
              data.id == memberId &&
              data.uid == memberId &&
@@ -379,6 +414,7 @@ service cloud.firestore {
              data.isOriginalOwner is bool &&
              data.status in ['active', 'invited', 'disabled'] &&
              (!('inviteCode' in data) || validStringValue(data.inviteCode, 4, 64)) &&
+             (!('permissions' in data) || isValidMemberPermissions(data.permissions)) &&
              isValidDateString(data.joinedAt) &&
              isValidDateString(data.updatedAt);
     }
@@ -629,6 +665,41 @@ service cloud.firestore {
              isValidDateString(data.createdAt);
     }
 
+    function isValidAuditLog(data, shopId, logId) {
+      return hasRequiredFields([
+               'id', 'shopId', 'action', 'category', 'actorUid',
+               'actorName', 'actorRole', 'summary', 'createdAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id', 'shopId', 'action', 'category', 'actorUid',
+               'actorName', 'actorRole', 'targetId', 'targetLabel',
+               'summary', 'metadata', 'createdAt'
+             ]) &&
+             data.id == logId &&
+             data.shopId == shopId &&
+             validStringValue(data.id, 1, 128) &&
+             validStringValue(data.shopId, 1, 128) &&
+             data.action in [
+               'member.created', 'member.disabled', 'member.enabled',
+               'member.permissions_updated', 'member.removed',
+               'invite.created', 'invite.revoked', 'invite.redeemed',
+               'shop.updated', 'sale.edited', 'stock.edited',
+               'due.edited', 'data.exported'
+             ] &&
+             data.category in [
+               'team', 'invites', 'shop', 'sales',
+               'inventory', 'dues', 'exports'
+             ] &&
+             validStringValue(data.actorUid, 1, 128) &&
+             validStringValue(data.actorName, 1, 120) &&
+             data.actorRole in ['admin', 'super_admin'] &&
+             isValidOptionalString(data, 'targetId', 0, 128) &&
+             isValidOptionalString(data, 'targetLabel', 0, 200) &&
+             validStringValue(data.summary, 1, 500) &&
+             (!('metadata' in data) || (data.metadata is map && data.metadata.size() <= 20)) &&
+             isValidDateString(data.createdAt);
+    }
+
     // ===============================================================
     // User Workflow & Cross-Document Transaction Helpers
     // ===============================================================
@@ -783,6 +854,7 @@ service cloud.firestore {
              request.resource.data.role == 'admin' &&
              request.resource.data.isOriginalOwner == false &&
              request.resource.data.status == 'active' &&
+             !('permissions' in request.resource.data) &&
              'inviteCode' in request.resource.data &&
              canRedeemInviteForMember(shopId, request.resource.data.inviteCode);
     }
@@ -835,9 +907,14 @@ service cloud.firestore {
                 resource.data.isOriginalOwner != true &&
                 request.resource.data.role == 'admin' &&
                 request.resource.data.isOriginalOwner == false &&
+                (request.resource.data.status == resource.data.status ||
+                 request.resource.data.status in ['active', 'disabled']) &&
                 areImmutableFieldsUnchanged([
                   'id', 'shopId', 'uid', 'email', 'role',
                   'isOriginalOwner', 'inviteCode', 'joinedAt'
+                ]) &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'permissions', 'displayName', 'status', 'updatedAt'
                 ])) ||
                // Super admin updating own non-privilege profile fields
                (isOwner(memberId) &&
@@ -866,7 +943,8 @@ service cloud.firestore {
     // 2. Shops Collection (Multi-tenant root)
     match /shops/{shopId} {
       allow get: if isActiveShopMember(shopId) ||
-                    (isAuthenticated() && resource.data.ownerId == request.auth.uid);
+                    (isAuthenticated() && resource.data.ownerId == request.auth.uid) ||
+                    (isAuthenticated() && exists(memberPath(shopId, request.auth.uid)));
       allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
 
       allow create: if isAuthenticated() &&
@@ -884,11 +962,8 @@ service cloud.firestore {
 
       // 3. Shop Members Subcollection
       match /members/{memberId} {
-        allow read: if isActiveShopMember(shopId) ||
-                       (isOwner(memberId) &&
-                        resource.data.role == 'owner' &&
-                        exists(shopPath(shopId)) &&
-                        get(shopPath(shopId)).data.ownerId == request.auth.uid);
+        allow get: if isActiveShopMember(shopId) || isOwner(memberId);
+        allow list: if isActiveShopMember(shopId);
 
         allow create: if isValidShopMember(request.resource.data, shopId, memberId) &&
                          (canCreateInitialOwnerMember(shopId, memberId) ||
@@ -968,6 +1043,15 @@ service cloud.firestore {
                          isValidDuePayment(request.resource.data, shopId, paymentId) &&
                          areImmutableFieldsUnchanged(['id', 'shopId', 'receivedBy', 'createdAt']);
         allow delete: if isActiveShopMember(shopId);
+      }
+
+      // 4b. Immutable Audit Logs Subcollection
+      match /auditLogs/{logId} {
+        allow read: if isShopSuperAdminOrOriginalOwner(shopId);
+        allow create: if isActiveShopMember(shopId) &&
+                         isValidAuditLog(request.resource.data, shopId, logId) &&
+                         request.resource.data.actorUid == request.auth.uid;
+        allow update, delete: if false;
       }
     }
 

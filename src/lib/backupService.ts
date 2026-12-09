@@ -10,7 +10,12 @@ import {
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { getTodayISODate } from "@/lib/alerts";
-import { downloadFiles, type DownloadFileOptions } from "@/lib/fileDownload";
+import {
+  downloadFile,
+  downloadFiles,
+  type DownloadFileOptions,
+  type FileDownloadResult,
+} from "@/lib/fileDownload";
 import { getFirebaseDb } from "@/lib/firebase";
 import { shopPaths } from "@/lib/shop-service";
 import { listShopMembers } from "@/lib/team-service";
@@ -625,6 +630,61 @@ export async function exportShopBackup(
     counts,
     filesDownloaded,
     cancelled: downloadResult.cancelled,
+  };
+}
+
+export type CsvExportTarget =
+  | "products"
+  | "customers"
+  | "sales"
+  | "duePayments"
+  | "stockHistory";
+
+function escapeCsvCell(value: unknown): string {
+  const str =
+    value === null || value === undefined
+      ? ""
+      : typeof value === "object"
+        ? JSON.stringify(value)
+        : String(value);
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+/**
+ * Exports a single shop collection as a formatted UTF-8 CSV spreadsheet.
+ */
+export async function exportCollectionCsv(
+  shopId: string,
+  target: CsvExportTarget
+): Promise<FileDownloadResult & { rowCount: number }> {
+  const payload = await fetchAllShopBackupData(shopId);
+  const exportDate = payload.metadata.exportDate;
+  const records = payload.collections[target];
+  const headers = DEFAULT_SHEET_HEADERS[target];
+
+  const lines: string[] = [headers.map(escapeCsvCell).join(",")];
+  for (const rec of records) {
+    const normalized = normalizeRecordForExcel(target, rec);
+    lines.push(headers.map((h) => escapeCsvCell(normalized[h] ?? "")).join(","));
+  }
+
+  const csvContent = "\uFEFF" + lines.join("\r\n");
+  const filename = `QuiteLedger_${target}_${exportDate}.csv`;
+
+  const result = await downloadFile({
+    filename,
+    data: csvContent,
+    mimeType: "text/csv;charset=utf-8;",
+    shareTitle: `${payload.metadata.shopName} ${target} (${exportDate})`,
+  });
+
+  return {
+    ...result,
+    rowCount: records.length,
   };
 }
 

@@ -35,6 +35,7 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   group: "operations" | "ledger";
   isPrimaryAction?: boolean;
+  desktopOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -73,6 +74,14 @@ const NAV_ITEMS: NavItem[] = [
     mobileLabel: "Dues",
     icon: Users,
     group: "ledger",
+  },
+  {
+    href: "/admin",
+    label: "Admin Panel",
+    mobileLabel: "Admin",
+    icon: ShieldCheck,
+    group: "ledger",
+    desktopOnly: true,
   },
   {
     href: "/settings",
@@ -151,9 +160,10 @@ function getInitials(email?: string | null, displayName?: string | null): string
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
-  const { user, userProfile, shop, role, signOut } = useAuth();
+  const { user, userProfile, shop, role, hasPermission, signOut } = useAuth();
   const { customersWithDueCount, openCollectDueModal } = useDueCollection();
   const [collapsed, setCollapsed] = useState(false);
+  const canCollectDue = hasPermission("canCollectDue");
 
   const businessLabel = shop
     ? getBusinessTypeLabel(shop.businessType, shop.customBusinessType)
@@ -384,7 +394,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {shop && (
+            {shop && canCollectDue && (
               <button
                 type="button"
                 onClick={() => openCollectDueModal()}
@@ -400,18 +410,18 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </button>
             )}
             <Link
-              href="/settings/team"
-              title="Manage team & admin roles"
+              href="/admin"
+              title="Open Admin Control Center"
               className="ql-tap inline-flex items-center rounded-full hover:opacity-85"
             >
               <RoleBadge role={role} size="sm" />
             </Link>
             <Link
-              href="/settings/team"
+              href="/admin"
               className="ql-tap inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              Team
+              Admin
             </Link>
           </div>
         </header>
@@ -446,7 +456,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             )}
 
             <div className="flex shrink-0 items-center gap-1.5">
-              {shop && (
+              {shop && canCollectDue && (
                 <button
                   type="button"
                   onClick={() => openCollectDueModal()}
@@ -462,15 +472,15 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 </button>
               )}
               <Link
-                href="/settings/team"
+                href="/admin"
                 className="ql-tap flex min-h-[38px] shrink-0 items-center"
-                aria-label="View role and team settings"
+                aria-label="Open Admin Control Center"
               >
                 {role ? (
                   <RoleBadge role={role} size="sm" />
                 ) : (
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                    Team
+                    Admin
                   </span>
                 )}
               </Link>
@@ -490,7 +500,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         className="safe-area-bottom fixed inset-x-0 bottom-0 z-40 border-t border-slate-900/8 bg-white/95 shadow-[0_-4px_24px_rgba(15,23,42,0.06)] backdrop-blur-md select-none md:hidden"
       >
         <div className="grid h-16 grid-cols-6 items-end pb-1.5">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.desktopOnly).map((item) => {
             const Icon = item.icon;
             const active = isRouteActive(pathname, item.href);
 

@@ -10,7 +10,9 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
 import { getStartOfMonthISODate, getTodayISODate } from "@/lib/alerts";
+import { safeRecordAuditLog } from "@/lib/audit-service";
 import { buildCustomerLedger } from "@/lib/customerService";
 import { exportLedgerCsv, exportLedgerPdf } from "@/lib/ledgerExport";
 import { cn, formatCurrency, formatDisplayDate } from "@/lib/utils";
@@ -29,6 +31,8 @@ export function CustomerLedgerStatement({
   sales,
   duePayments,
 }: CustomerLedgerStatementProps) {
+  const { user, member, role, hasPermission } = useAuth();
+  const canExportReports = hasPermission("canExportReports");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [exportingCsv, setExportingCsv] = useState(false);
@@ -48,6 +52,10 @@ export function CustomerLedgerStatement({
   );
 
   const handleExportCsv = async () => {
+    if (!canExportReports) {
+      toast.error("Your role does not have permission to export reports.");
+      return;
+    }
     setExportingCsv(true);
     try {
       const result = await exportLedgerCsv({
@@ -58,6 +66,23 @@ export function CustomerLedgerStatement({
         endDate: endDate || undefined,
       });
       if (!result.cancelled) {
+        if (user) {
+          safeRecordAuditLog({
+            shopId: shop.id,
+            action: "data.exported",
+            actorUid: user.uid,
+            actorName: member?.displayName || user.displayName || user.email || "Admin",
+            actorRole: role,
+            targetId: customer.id,
+            targetLabel: result.filename,
+            summary: `Exported customer ledger CSV for ${customer.name}.`,
+            metadata: {
+              format: "csv",
+              customerName: customer.name,
+              rowCount: ledger.rows.length,
+            },
+          });
+        }
         toast.success(
           result.platform === "native"
             ? "Ledger CSV ready to save or share."
@@ -74,6 +99,10 @@ export function CustomerLedgerStatement({
   };
 
   const handleDownloadPdf = async () => {
+    if (!canExportReports) {
+      toast.error("Your role does not have permission to export reports.");
+      return;
+    }
     setExportingPdf(true);
     try {
       const result = await exportLedgerPdf({
@@ -84,6 +113,23 @@ export function CustomerLedgerStatement({
         endDate: endDate || undefined,
       });
       if (!result.cancelled) {
+        if (user) {
+          safeRecordAuditLog({
+            shopId: shop.id,
+            action: "data.exported",
+            actorUid: user.uid,
+            actorName: member?.displayName || user.displayName || user.email || "Admin",
+            actorRole: role,
+            targetId: customer.id,
+            targetLabel: result.filename,
+            summary: `Exported customer PDF statement for ${customer.name}.`,
+            metadata: {
+              format: "pdf",
+              customerName: customer.name,
+              rowCount: ledger.rows.length,
+            },
+          });
+        }
         toast.success(
           result.platform === "native"
             ? "PDF statement ready to save or share."
@@ -180,7 +226,8 @@ export function CustomerLedgerStatement({
           <button
             type="button"
             onClick={handleExportCsv}
-            disabled={exportingCsv}
+            disabled={exportingCsv || !canExportReports}
+            title={!canExportReports ? "Export permission disabled" : undefined}
             className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
           >
             {exportingCsv ? (
@@ -193,7 +240,8 @@ export function CustomerLedgerStatement({
           <button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={exportingPdf}
+            disabled={exportingPdf || !canExportReports}
+            title={!canExportReports ? "Export permission disabled" : undefined}
             className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
           >
             {exportingPdf ? (

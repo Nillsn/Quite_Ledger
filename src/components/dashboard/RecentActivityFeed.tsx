@@ -23,6 +23,9 @@ interface RecentActivityFeedProps {
   items: ActivityItem[];
   currency: string;
   canQuickEdit: boolean;
+  canEditSales?: boolean;
+  canEditStock?: boolean;
+  canEditDue?: boolean;
   typeFilter: ActivityTypeFilter;
   onTypeFilterChange: (filter: ActivityTypeFilter) => void;
   onlySelectedPeriod: boolean;
@@ -45,6 +48,9 @@ export function RecentActivityFeed({
   items,
   currency,
   canQuickEdit,
+  canEditSales,
+  canEditStock,
+  canEditDue,
   typeFilter,
   onTypeFilterChange,
   onlySelectedPeriod,
@@ -55,6 +61,9 @@ export function RecentActivityFeed({
   onEditStockEntry,
   onEditDuePayment,
 }: RecentActivityFeedProps) {
+  const allowEditSale = canEditSales ?? canQuickEdit;
+  const allowEditStock = canEditStock ?? canQuickEdit;
+  const allowEditDue = canEditDue ?? canQuickEdit;
   return (
     <section className="ql-card rounded-3xl p-4 sm:p-6">
       {/* Header & Controls */}
@@ -234,7 +243,7 @@ export function RecentActivityFeed({
                       </p>
                     </div>
 
-                    {canQuickEdit && (
+                    {allowEditSale && (
                       <button
                         type="button"
                         onClick={() => onEditSale(sale)}
@@ -294,7 +303,7 @@ export function RecentActivityFeed({
                       </p>
                     </div>
 
-                    {canQuickEdit && (
+                    {allowEditStock && (
                       <button
                         type="button"
                         onClick={() => onEditStockEntry(entry)}
@@ -350,7 +359,7 @@ export function RecentActivityFeed({
                     </p>
                   </div>
 
-                  {canQuickEdit && (
+                  {allowEditDue && (
                     <button
                       type="button"
                       onClick={() => onEditDuePayment(payment)}
