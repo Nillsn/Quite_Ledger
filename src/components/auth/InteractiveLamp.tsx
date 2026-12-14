@@ -80,7 +80,7 @@ export function InteractiveLamp({
   muted = false,
   offHint = "Pull cord or tap lamp to sign in",
   onHint = "Switch light color",
-  onSubHint = "Pull cord again or tap top-right dots",
+  onSubHint = "Pull again or tap dots",
   className = "",
   embedded = false,
   lampSvgClassName = "max-w-[360px]",
@@ -416,24 +416,36 @@ export function InteractiveLamp({
           {/* Wide Atmospheric Light Wash Extending Rightward Across the Room */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-12 left-[14%] h-[130%] w-[92%] blur-3xl transition-all duration-500 ease-out"
+            className="pointer-events-none absolute -top-12 left-[14%] h-[130%] w-[92%] blur-3xl transition-opacity duration-500 ease-out"
             style={{
               opacity: isOn ? 0.85 : 0,
-              clipPath: "polygon(16% 24%, 28% 20%, 100% 62%, 100% 100%, 4% 100%)",
-              background: `radial-gradient(ellipse at 24% 30%, rgba(${theme.bulbGlowRgb}, 0.34) 0%, rgba(${theme.primaryRgb}, 0.18) 38%, rgba(${theme.primaryRgb}, 0.04) 68%, transparent 86%)`,
             }}
-          />
+          >
+            <div
+              className="h-full w-full transition-colors duration-500 ease-out"
+              style={{
+                clipPath: "polygon(16% 24%, 28% 20%, 100% 62%, 100% 100%, 4% 100%)",
+                background: `radial-gradient(ellipse at 24% 30%, rgba(${theme.bulbGlowRgb}, 0.34) 0%, rgba(${theme.primaryRgb}, 0.18) 38%, rgba(${theme.primaryRgb}, 0.04) 68%, transparent 86%)`,
+              }}
+            />
+          </div>
 
           {/* Focused Right-Angled Conical Beam Overlay */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 blur-2xl transition-all duration-500 ease-out"
+            className="pointer-events-none absolute inset-0 blur-2xl transition-opacity duration-500 ease-out"
             style={{
               opacity: isOn ? 0.68 : 0,
-              clipPath: "polygon(22% 33%, 30% 30%, 96% 84%, 44% 100%)",
-              background: `linear-gradient(128deg, rgba(${theme.bulbGlowRgb}, 0.42) 0%, rgba(${theme.primaryRgb}, 0.16) 46%, transparent 86%)`,
             }}
-          />
+          >
+            <div
+              className="h-full w-full transition-colors duration-500 ease-out"
+              style={{
+                clipPath: "polygon(22% 33%, 30% 30%, 96% 84%, 44% 100%)",
+                background: `linear-gradient(128deg, rgba(${theme.bulbGlowRgb}, 0.42) 0%, rgba(${theme.primaryRgb}, 0.16) 46%, transparent 86%)`,
+              }}
+            />
+          </div>
 
           {/* Subtle Desk Surface Illumination Pool */}
           <div
@@ -1219,7 +1231,7 @@ export function InteractiveLamp({
           {/* Subtle Pulsing Hint Near Pull-Bead While OFF */}
           <div
             aria-hidden={isOn}
-            className={`pointer-events-none absolute right-1 top-[61%] max-w-[144px] sm:right-auto sm:left-[59%] sm:max-w-[180px] rounded-xl border border-white/10 bg-slate-900/85 px-3 py-1.5 text-[11px] font-medium leading-snug tracking-wide text-slate-200 shadow-lg backdrop-blur-sm transition-all duration-300 ${
+            className={`pointer-events-none absolute left-[59%] top-[61%] max-w-[118px] sm:max-w-[176px] rounded-xl border border-white/10 bg-slate-900/85 px-2.5 py-1.5 text-[10.5px] sm:px-3 sm:text-[11px] font-medium leading-snug tracking-wide text-slate-200 shadow-lg backdrop-blur-sm transition-all duration-300 ${
               isOn || isDragging
                 ? "translate-x-1 opacity-0"
                 : "translate-x-0 opacity-100"
@@ -1230,7 +1242,7 @@ export function InteractiveLamp({
                 : undefined
             }
           >
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-1.5 sm:gap-2">
               <span
                 className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
                 style={{
@@ -1245,13 +1257,13 @@ export function InteractiveLamp({
           {/* Subtle "Switch light color" Discovery Cue While ON */}
           <div
             aria-hidden={!isOn}
-            className={`pointer-events-none absolute right-1 top-[60%] max-w-[152px] sm:right-auto sm:left-[59%] sm:max-w-[188px] rounded-xl border border-white/[0.08] bg-slate-900/70 px-2.5 py-1.5 shadow-lg backdrop-blur-sm transition-all duration-500 ${
+            className={`pointer-events-none absolute left-[59%] top-[61%] max-w-[120px] sm:max-w-[180px] rounded-xl border border-white/[0.08] bg-slate-900/75 px-2.5 py-1.5 shadow-lg backdrop-blur-sm transition-all duration-500 ${
               isOn && !isDragging
                 ? "translate-y-0 opacity-85"
                 : "translate-y-1 opacity-0"
             }`}
           >
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-1.5 sm:gap-2">
               <span
                 className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-500"
                 style={{
@@ -1260,10 +1272,10 @@ export function InteractiveLamp({
                 }}
               />
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold leading-tight tracking-wide text-slate-200">
+                <p className="text-[10.5px] sm:text-[11px] font-semibold leading-tight tracking-wide text-slate-200">
                   {onHint}
                 </p>
-                <p className="mt-0.5 text-[10px] leading-tight text-slate-400">
+                <p className="mt-0.5 text-[9.5px] sm:text-[10px] leading-tight text-slate-400">
                   {onSubHint}
                 </p>
               </div>

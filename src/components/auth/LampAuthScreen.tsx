@@ -65,24 +65,36 @@ export function LampAuthScreen({
       {/* Wide Atmospheric Light Wash Extending Rightward Across the Room */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -top-12 left-[10%] h-[130%] w-[96%] blur-3xl transition-all duration-500 ease-out"
+        className="pointer-events-none fixed -top-12 left-[10%] h-[130%] w-[96%] blur-3xl transition-opacity duration-500 ease-out"
         style={{
           opacity: isLampOn ? 0.85 : 0,
-          clipPath: "polygon(16% 24%, 28% 20%, 100% 62%, 100% 100%, 4% 100%)",
-          background: `radial-gradient(ellipse at 24% 30%, rgba(${activeTheme.bulbGlowRgb}, 0.34) 0%, rgba(${activeTheme.primaryRgb}, 0.18) 38%, rgba(${activeTheme.primaryRgb}, 0.04) 68%, transparent 86%)`,
         }}
-      />
+      >
+        <div
+          className="h-full w-full transition-colors duration-500 ease-out"
+          style={{
+            clipPath: "polygon(16% 24%, 28% 20%, 100% 62%, 100% 100%, 4% 100%)",
+            background: `radial-gradient(ellipse at 24% 30%, rgba(${activeTheme.bulbGlowRgb}, 0.34) 0%, rgba(${activeTheme.primaryRgb}, 0.18) 38%, rgba(${activeTheme.primaryRgb}, 0.04) 68%, transparent 86%)`,
+          }}
+        />
+      </div>
 
       {/* Focused Right-Angled Conical Beam Overlay */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 blur-2xl transition-all duration-500 ease-out"
+        className="pointer-events-none fixed inset-0 blur-2xl transition-opacity duration-500 ease-out"
         style={{
           opacity: isLampOn ? 0.68 : 0,
-          clipPath: "polygon(22% 33%, 30% 30%, 96% 84%, 44% 100%)",
-          background: `linear-gradient(128deg, rgba(${activeTheme.bulbGlowRgb}, 0.42) 0%, rgba(${activeTheme.primaryRgb}, 0.16) 46%, transparent 86%)`,
         }}
-      />
+      >
+        <div
+          className="h-full w-full transition-colors duration-500 ease-out"
+          style={{
+            clipPath: "polygon(22% 33%, 30% 30%, 96% 84%, 44% 100%)",
+            background: `linear-gradient(128deg, rgba(${activeTheme.bulbGlowRgb}, 0.42) 0%, rgba(${activeTheme.primaryRgb}, 0.16) 46%, transparent 86%)`,
+          }}
+        />
+      </div>
 
       {/* Subtle Desk Surface Illumination Pool */}
       <div
