@@ -173,7 +173,12 @@ export function LampAuthScreen({
               : "pointer-events-none grid-rows-[0fr] translate-y-2 scale-[0.985] opacity-0"
           )}
         >
-          <div className="min-h-0 overflow-hidden lg:overflow-visible">
+          <div
+            className={cn(
+              "min-h-0 lg:overflow-visible",
+              isLampOn ? "overflow-visible" : "overflow-hidden"
+            )}
+          >
             <LampAuthCard
               theme={activeTheme}
               isLampOn={isLampOn}
