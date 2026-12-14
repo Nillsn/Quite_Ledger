@@ -212,9 +212,9 @@ export function LampAuthCard({
     }
   };
 
-  const rimAlpha = isLampOn ? 0.92 : 0.22;
-  const spillAlpha = isLampOn ? 0.14 : 0.03;
-  const edgeGlowAlpha = isLampOn ? 0.24 : 0.04;
+  const rimAlpha = isLampOn ? 0.96 : 0.2;
+  const spillAlpha = isLampOn ? 0.16 : 0.03;
+  const edgeGlowAlpha = isLampOn ? 0.28 : 0.04;
 
   const passwordToggleButton = (
     <button
@@ -236,29 +236,39 @@ export function LampAuthCard({
       style={{
         colorScheme: "dark",
         borderColor: isLampOn
-          ? `rgba(${theme.primaryRgb}, 0.18)`
+          ? `rgba(${theme.primaryRgb}, 0.22)`
           : "rgba(255, 255, 255, 0.08)",
         boxShadow: [
           "0 28px 64px -16px rgba(0, 0, 0, 0.78)",
           "0 8px 24px -8px rgba(0, 0, 0, 0.55)",
-          `-12px 0 42px -14px rgba(${theme.primaryRgb}, ${edgeGlowAlpha})`,
-          `inset 1px 0 0 rgba(${theme.bulbGlowRgb}, ${isLampOn ? 0.28 : 0.06})`,
+          `-14px 0 48px -12px rgba(${theme.primaryRgb}, ${edgeGlowAlpha})`,
+          `inset 1.5px 0 0 rgba(${theme.bulbGlowRgb}, ${isLampOn ? 0.36 : 0.06})`,
         ].join(", "),
       }}
       className={cn(
-        "relative w-full max-w-[430px] overflow-hidden rounded-3xl border bg-[#11141b]/90 p-6 backdrop-blur-xl transition-all duration-500 sm:p-8",
+        "relative w-full max-w-[430px] overflow-hidden rounded-3xl border bg-[#11141b]/90 p-5 backdrop-blur-xl transition-all duration-500 sm:p-8",
         className
       )}
     >
-      {/* Left-edge rim light strip illuminated by the lamp */}
+      {/* Left-edge specular core highlight illuminated by the lamp */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-4 left-0 w-[2px] rounded-full transition-all duration-500"
+        className="pointer-events-none absolute inset-y-5 left-0 w-[2px] rounded-full transition-all duration-500"
         style={{
-          background: `linear-gradient(180deg, transparent 0%, rgba(${theme.bulbGlowRgb}, ${rimAlpha}) 35%, rgba(${theme.primaryRgb}, ${rimAlpha * 0.85}) 68%, transparent 100%)`,
+          background: `linear-gradient(180deg, transparent 0%, rgba(${theme.bulbGlowRgb}, ${rimAlpha * 0.65}) 22%, rgba(255, 255, 255, ${isLampOn ? 0.88 : 0.14}) 38%, rgba(${theme.bulbGlowRgb}, ${rimAlpha}) 52%, rgba(${theme.primaryRgb}, ${rimAlpha * 0.8}) 74%, transparent 100%)`,
           boxShadow: isLampOn
-            ? `0 0 14px 1px rgba(${theme.primaryRgb}, 0.55)`
+            ? `0 0 16px 1px rgba(${theme.primaryRgb}, 0.6), 0 0 6px rgba(${theme.bulbGlowRgb}, 0.7)`
             : "none",
+        }}
+      />
+
+      {/* Secondary soft beveled specular bloom along left edge */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-3 left-0 w-3 blur-[3px] transition-all duration-500"
+        style={{
+          opacity: isLampOn ? 0.85 : 0.15,
+          background: `linear-gradient(180deg, transparent 0%, rgba(${theme.bulbGlowRgb}, 0.42) 38%, rgba(${theme.primaryRgb}, 0.32) 66%, transparent 100%)`,
         }}
       />
 
@@ -267,35 +277,35 @@ export function LampAuthCard({
         aria-hidden="true"
         className="pointer-events-none absolute -left-10 top-0 bottom-0 w-44 transition-all duration-500"
         style={{
-          background: `radial-gradient(ellipse at 0% 44%, rgba(${theme.primaryRgb}, ${spillAlpha}) 0%, transparent 72%)`,
+          background: `radial-gradient(ellipse at 0% 42%, rgba(${theme.primaryRgb}, ${spillAlpha}) 0%, transparent 72%)`,
         }}
       />
 
-      {/* Top hairline sheen */}
+      {/* Top-left corner catchlight & hairline sheen */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-8 top-0 h-px transition-opacity duration-500"
+        className="pointer-events-none absolute inset-x-6 top-0 h-px transition-all duration-500"
         style={{
-          background: `linear-gradient(90deg, rgba(${theme.bulbGlowRgb}, ${isLampOn ? 0.45 : 0.12}) 0%, rgba(255,255,255,0.08) 45%, transparent 100%)`,
+          background: `linear-gradient(90deg, rgba(${theme.bulbGlowRgb}, ${isLampOn ? 0.62 : 0.12}) 0%, rgba(${theme.primaryRgb}, ${isLampOn ? 0.25 : 0.06}) 35%, rgba(255,255,255,0.06) 60%, transparent 100%)`,
         }}
       />
 
       <div className="relative z-10">
         {/* Compact QuiteLedger Header */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 select-none">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5 select-none">
             <BrandIcon
-              className="h-9 w-9 rounded-xl shadow-md ring-1 ring-white/10"
+              className="h-9 w-9 shrink-0 rounded-xl shadow-md ring-1 ring-white/10"
               title="QuiteLedger"
             />
-            <span className="font-display text-[17px] font-bold tracking-tight">
+            <span className="truncate font-display text-[17px] font-bold tracking-tight">
               <span className="text-white">Quite</span>
               <span className="text-[#6ee7b7]">Ledger</span>
             </span>
           </div>
 
           <span
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition-colors duration-300"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition-colors duration-300"
             title={`Active lamp mood: ${theme.name}`}
           >
             <span

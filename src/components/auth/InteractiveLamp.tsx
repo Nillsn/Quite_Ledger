@@ -56,8 +56,16 @@ export interface InteractiveLampProps {
   muted?: boolean;
   /** Hint text displayed near the pull-bead while the lamp is off. */
   offHint?: string;
+  /** Subtle cue displayed near the pull-bead while the lamp is on. */
+  onHint?: string;
+  /** Secondary helper line for the on-state cue. */
+  onSubHint?: string;
   /** Optional wrapper classes. */
   className?: string;
+  /** Render only the lamp, SVG light cone, and dust motes without the standalone room backdrop. */
+  embedded?: boolean;
+  /** Optional sizing classes for the SVG lamp element (defaults to "max-w-[360px]"). */
+  lampSvgClassName?: string;
   /** Optional content rendered inside the lit room beside/under the light cone. */
   children?: React.ReactNode;
 }
@@ -71,7 +79,11 @@ export function InteractiveLamp({
   defaultThemeIndex = 0,
   muted = false,
   offHint = "Pull cord or tap lamp to sign in",
+  onHint = "Switch light color",
+  onSubHint = "Pull cord again or tap top-right dots",
   className = "",
+  embedded = false,
+  lampSvgClassName = "max-w-[360px]",
   children,
 }: InteractiveLampProps) {
   const rawUid = useId();
@@ -90,6 +102,7 @@ export function InteractiveLamp({
 
   const [pullY, setPullY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [isCordFocused, setIsCordFocused] = useState(false);
 
   // Refs for pointer drag physics and spring snap-back
   const isOnRef = useRef(isOn);
@@ -127,6 +140,15 @@ export function InteractiveLamp({
       stopSpring();
     };
   }, [stopSpring]);
+
+  useEffect(() => {
+    if (!isDragging || typeof document === "undefined") return;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.cursor = "grabbing";
+    return () => {
+      document.body.style.cursor = prevCursor;
+    };
+  }, [isDragging]);
 
   const startSpringSnapBack = useCallback(
     (initialPull?: number) => {
@@ -309,7 +331,7 @@ export function InteractiveLamp({
 
   const handleAccessibleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
+      if (e.key === "Enter" || e.key === " " || e.code === "Space") {
         e.preventDefault();
         e.stopPropagation();
         toggleLamp();
@@ -343,7 +365,11 @@ export function InteractiveLamp({
 
   return (
     <div
-      className={`relative overflow-hidden bg-[#060911] text-white select-none ${className}`}
+      className={
+        embedded
+          ? `relative overflow-visible text-white select-none ${className}`
+          : `relative overflow-hidden bg-[#060911] text-white select-none ${className}`
+      }
     >
       <style>{`
         @keyframes ql-dust-float {
@@ -375,52 +401,58 @@ export function InteractiveLamp({
         }
       `}</style>
 
-      {/* Ambient Room Tint Layer (500ms smooth color transition) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-all duration-500 ease-out"
-        style={{
-          opacity: isOn ? 1 : 0,
-          background: `radial-gradient(circle at 38% 36%, rgba(${theme.primaryRgb}, 0.24) 0%, ${theme.ambientTint} 44%, rgba(6, 9, 17, 0.96) 82%)`,
-        }}
-      />
+      {!embedded && (
+        <>
+          {/* Ambient Room Tint Layer (500ms smooth color transition) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 transition-all duration-500 ease-out"
+            style={{
+              opacity: isOn ? 1 : 0,
+              background: `radial-gradient(circle at 38% 36%, rgba(${theme.primaryRgb}, 0.24) 0%, ${theme.ambientTint} 44%, rgba(6, 9, 17, 0.96) 82%)`,
+            }}
+          />
 
-      {/* Wide Atmospheric Light Wash Extending Rightward Across the Room */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-12 left-[14%] h-[130%] w-[92%] blur-3xl transition-all duration-500 ease-out"
-        style={{
-          opacity: isOn ? 0.85 : 0,
-          clipPath: "polygon(16% 24%, 28% 20%, 100% 62%, 100% 100%, 4% 100%)",
-          background: `radial-gradient(ellipse at 24% 30%, rgba(${theme.bulbGlowRgb}, 0.34) 0%, rgba(${theme.primaryRgb}, 0.18) 38%, rgba(${theme.primaryRgb}, 0.04) 68%, transparent 86%)`,
-        }}
-      />
+          {/* Wide Atmospheric Light Wash Extending Rightward Across the Room */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 left-[14%] h-[130%] w-[92%] blur-3xl transition-all duration-500 ease-out"
+            style={{
+              opacity: isOn ? 0.85 : 0,
+              clipPath: "polygon(16% 24%, 28% 20%, 100% 62%, 100% 100%, 4% 100%)",
+              background: `radial-gradient(ellipse at 24% 30%, rgba(${theme.bulbGlowRgb}, 0.34) 0%, rgba(${theme.primaryRgb}, 0.18) 38%, rgba(${theme.primaryRgb}, 0.04) 68%, transparent 86%)`,
+            }}
+          />
 
-      {/* Focused Right-Angled Conical Beam Overlay */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 blur-2xl transition-all duration-500 ease-out"
-        style={{
-          opacity: isOn ? 0.68 : 0,
-          clipPath: "polygon(22% 33%, 30% 30%, 96% 84%, 44% 100%)",
-          background: `linear-gradient(128deg, rgba(${theme.bulbGlowRgb}, 0.42) 0%, rgba(${theme.primaryRgb}, 0.16) 46%, transparent 86%)`,
-        }}
-      />
+          {/* Focused Right-Angled Conical Beam Overlay */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 blur-2xl transition-all duration-500 ease-out"
+            style={{
+              opacity: isOn ? 0.68 : 0,
+              clipPath: "polygon(22% 33%, 30% 30%, 96% 84%, 44% 100%)",
+              background: `linear-gradient(128deg, rgba(${theme.bulbGlowRgb}, 0.42) 0%, rgba(${theme.primaryRgb}, 0.16) 46%, transparent 86%)`,
+            }}
+          />
 
-      {/* Subtle Desk Surface Illumination Pool */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-4 left-[28%] h-24 w-[62%] rounded-full blur-2xl transition-all duration-500 ease-out"
-        style={{
-          opacity: isOn ? 0.72 : 0,
-          background: `radial-gradient(ellipse at center, rgba(${theme.primaryRgb}, 0.26) 0%, rgba(${theme.primaryRgb}, 0.08) 52%, transparent 78%)`,
-        }}
-      />
+          {/* Subtle Desk Surface Illumination Pool */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-4 left-[28%] h-24 w-[62%] rounded-full blur-2xl transition-all duration-500 ease-out"
+            style={{
+              opacity: isOn ? 0.72 : 0,
+              background: `radial-gradient(ellipse at center, rgba(${theme.primaryRgb}, 0.26) 0%, rgba(${theme.primaryRgb}, 0.08) 52%, transparent 78%)`,
+            }}
+          />
+        </>
+      )}
 
       {/* Floating Illuminated Dust Motes */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-700 ease-out"
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ease-out ${
+          embedded ? "overflow-visible" : "overflow-hidden"
+        }`}
         style={{ opacity: isOn ? 1 : 0 }}
       >
         {DUST_PARTICLES.map((particle) => (
@@ -446,23 +478,37 @@ export function InteractiveLamp({
       </div>
 
       {/* Dim Room Subtle Vignette When OFF */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-        style={{
-          opacity: isOn ? 0.2 : 0.75,
-          background:
-            "radial-gradient(circle at 30% 42%, rgba(30, 41, 59, 0.22) 0%, rgba(4, 7, 13, 0.88) 72%)",
-        }}
-      />
+      {!embedded && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+          style={{
+            opacity: isOn ? 0.2 : 0.75,
+            background:
+              "radial-gradient(circle at 30% 42%, rgba(30, 41, 59, 0.22) 0%, rgba(4, 7, 13, 0.88) 72%)",
+          }}
+        />
+      )}
 
       {/* Foreground Stage: Desk Lamp + Optional Right-Side Content */}
-      <div className="relative z-10 flex w-full flex-col items-center justify-center gap-6 px-4 py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10">
+      <div
+        className={
+          embedded
+            ? "relative z-10 flex w-full flex-col items-center justify-center"
+            : "relative z-10 flex w-full flex-col items-center justify-center gap-6 px-4 py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10"
+        }
+      >
         {/* Interactive SVG Desk Lamp */}
-        <div className="relative flex w-full max-w-[380px] shrink-0 flex-col items-center">
+        <div
+          className={
+            embedded
+              ? "relative flex w-full flex-col items-center"
+              : "relative flex w-full max-w-[380px] shrink-0 flex-col items-center"
+          }
+        >
           <svg
             viewBox="0 0 380 430"
-            className="h-auto w-full max-w-[360px] overflow-visible drop-shadow-[0_24px_40px_rgba(0,0,0,0.75)]"
+            className={`h-auto w-full overflow-visible transition-all duration-500 ease-out drop-shadow-[0_24px_40px_rgba(0,0,0,0.75)] ${lampSvgClassName}`}
             role="img"
             aria-label="Interactive pull-cord desk lamp"
           >
@@ -665,27 +711,64 @@ export function InteractiveLamp({
               />
             </g>
 
-            {/* Desk Contact Shadow & Base Light Reflection */}
-            <ellipse
-              cx="112"
-              cy="396"
-              rx="74"
-              ry="13"
-              fill="#020409"
-              opacity="0.88"
-            />
-            <ellipse
-              cx="235"
-              cy="398"
-              rx="125"
-              ry="16"
-              fill={theme.primary}
-              style={{
-                opacity: isOn ? 0.16 : 0,
-                transition: "opacity 500ms ease, fill 500ms ease",
-              }}
-              filter={`url(#${coneBlurFilterId})`}
-            />
+            {/* Dynamic Desk Cast Shadow, Contact Occlusion & Base Light Reflection */}
+            <g aria-hidden="true">
+              {/* Directional cast shadow projecting softly left away from light cone */}
+              <ellipse
+                cx="106"
+                cy="397"
+                rx="78"
+                ry="13"
+                fill="#010308"
+                filter={`url(#${coneBlurFilterId})`}
+                style={{
+                  opacity: isOn ? 0.92 : 0.45,
+                  transform: isOn
+                    ? `translate(${(-10 - shadeTiltDeg * 1.1).toFixed(2)}px, 1px) scaleX(1.08)`
+                    : "translate(0px, 0px) scaleX(0.92)",
+                  transformOrigin: "112px 396px",
+                  transition: "opacity 500ms ease, transform 500ms ease",
+                }}
+              />
+              {/* Crisp contact occlusion directly beneath the weighted base */}
+              <ellipse
+                cx="112"
+                cy="395"
+                rx="66"
+                ry="11.5"
+                fill="#020409"
+                style={{
+                  opacity: isOn ? 0.95 : 0.72,
+                  transition: "opacity 500ms ease",
+                }}
+              />
+              {/* Subtle colored bounce glow pooling near base front/right edge */}
+              <ellipse
+                cx="154"
+                cy="396"
+                rx="54"
+                ry="10"
+                fill={theme.primary}
+                filter={`url(#${coneBlurFilterId})`}
+                style={{
+                  opacity: isOn ? 0.24 : 0,
+                  transition: "opacity 500ms ease, fill 500ms ease",
+                }}
+              />
+              {/* Wider desk surface light wash */}
+              <ellipse
+                cx="235"
+                cy="398"
+                rx="125"
+                ry="16"
+                fill={theme.primary}
+                style={{
+                  opacity: isOn ? 0.16 : 0,
+                  transition: "opacity 500ms ease, fill 500ms ease",
+                }}
+                filter={`url(#${coneBlurFilterId})`}
+              />
+            </g>
 
             {/* Weighted Circular Desk Base */}
             <g aria-hidden="true">
@@ -714,6 +797,18 @@ export function InteractiveLamp({
                 stroke="#475569"
                 strokeWidth="0.9"
                 strokeOpacity="0.65"
+              />
+              {/* Colored specular catchlight on right edge of base facing the bulb */}
+              <path
+                d="M 122 366 C 147 367, 165 373, 168 383"
+                fill="none"
+                stroke={theme.bulbGlow}
+                strokeWidth="1.35"
+                strokeLinecap="round"
+                style={{
+                  opacity: isOn ? 0.36 : 0,
+                  transition: "opacity 500ms ease, stroke 500ms ease",
+                }}
               />
               {/* Base collar */}
               <rect
@@ -831,17 +926,20 @@ export function InteractiveLamp({
 
             {/* Hanging Vertical Pull-Cord & Weighted Pull-Bead */}
             <g
-              className="touch-none outline-none"
+              className={`touch-none outline-none ${
+                isDragging ? "cursor-grabbing" : "cursor-grab"
+              }`}
               style={{
                 cursor: isDragging ? "grabbing" : "grab",
+                pointerEvents: "all",
               }}
-              role="button"
+              role="switch"
               tabIndex={0}
-              aria-pressed={isOn}
+              aria-checked={isOn}
               aria-label={
                 isOn
-                  ? "Pull lamp cord or press Enter to turn lamp off"
-                  : "Pull lamp cord or press Enter to turn lamp on"
+                  ? "Lamp switch on. Pull cord or press Enter or Space to toggle off; pull again or tap top-right color dots to switch light color."
+                  : "Lamp switch off. Pull cord or press Enter or Space to turn lamp on."
               }
               onPointerDown={handleCordPointerDown}
               onPointerMove={handleCordPointerMove}
@@ -849,16 +947,53 @@ export function InteractiveLamp({
               onPointerCancel={(e) => finishCordDrag(e, true)}
               onClick={handleCordClick}
               onKeyDown={handleAccessibleKeyDown}
+              onFocus={(e) => {
+                try {
+                  if (e.currentTarget.matches(":focus-visible")) {
+                    setIsCordFocused(true);
+                  }
+                } catch {
+                  setIsCordFocused(true);
+                }
+              }}
+              onBlur={() => setIsCordFocused(false)}
             >
-              {/* Generous invisible hit area for effortless finger & mouse grabbing */}
+              <title>
+                {isOn
+                  ? "Switch light color — pull again or tap top-right color dots"
+                  : "Pull cord or press Enter / Space to turn on lamp"}
+              </title>
+
+              {/* Generous invisible hit area (>=48x48 CSS px even on 360px mobile) */}
               <rect
-                x={cordX - 26}
-                y={cordAnchorY}
-                width="52"
-                height={Math.max(115, beadY - cordAnchorY + 42)}
-                rx="26"
+                x={cordX - 36}
+                y={cordAnchorY - 6}
+                width="72"
+                height={Math.max(128, beadY - cordAnchorY + 52)}
+                rx="36"
                 fill="transparent"
+                style={{ pointerEvents: "all" }}
               />
+              <circle
+                cx={cordX}
+                cy={beadY + 8}
+                r="36"
+                fill="transparent"
+                style={{ pointerEvents: "all" }}
+              />
+
+              {/* Accessible keyboard focus-visible halo around pull bead */}
+              {isCordFocused && (
+                <circle
+                  cx={cordX}
+                  cy={beadY + 8}
+                  r="17"
+                  fill="none"
+                  stroke={theme.bulbGlow}
+                  strokeWidth="2"
+                  opacity="0.92"
+                />
+              )}
 
               {/* Subtle tension progress ring around bead while dragging */}
               {isDragging && (
@@ -1084,7 +1219,7 @@ export function InteractiveLamp({
           {/* Subtle Pulsing Hint Near Pull-Bead While OFF */}
           <div
             aria-hidden={isOn}
-            className={`pointer-events-none absolute left-[59%] top-[61%] max-w-[148px] sm:max-w-[180px] rounded-xl border border-white/10 bg-slate-900/85 px-3 py-1.5 text-[11px] font-medium leading-snug tracking-wide text-slate-200 shadow-lg backdrop-blur-sm transition-all duration-300 ${
+            className={`pointer-events-none absolute right-1 top-[61%] max-w-[144px] sm:right-auto sm:left-[59%] sm:max-w-[180px] rounded-xl border border-white/10 bg-slate-900/85 px-3 py-1.5 text-[11px] font-medium leading-snug tracking-wide text-slate-200 shadow-lg backdrop-blur-sm transition-all duration-300 ${
               isOn || isDragging
                 ? "translate-x-1 opacity-0"
                 : "translate-x-0 opacity-100"
@@ -1104,6 +1239,34 @@ export function InteractiveLamp({
                 }}
               />
               <span>{offHint}</span>
+            </div>
+          </div>
+
+          {/* Subtle "Switch light color" Discovery Cue While ON */}
+          <div
+            aria-hidden={!isOn}
+            className={`pointer-events-none absolute right-1 top-[60%] max-w-[152px] sm:right-auto sm:left-[59%] sm:max-w-[188px] rounded-xl border border-white/[0.08] bg-slate-900/70 px-2.5 py-1.5 shadow-lg backdrop-blur-sm transition-all duration-500 ${
+              isOn && !isDragging
+                ? "translate-y-0 opacity-85"
+                : "translate-y-1 opacity-0"
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              <span
+                className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-500"
+                style={{
+                  backgroundColor: theme.primary,
+                  boxShadow: `0 0 8px ${theme.primary}`,
+                }}
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold leading-tight tracking-wide text-slate-200">
+                  {onHint}
+                </p>
+                <p className="mt-0.5 text-[10px] leading-tight text-slate-400">
+                  {onSubHint}
+                </p>
+              </div>
             </div>
           </div>
         </div>
