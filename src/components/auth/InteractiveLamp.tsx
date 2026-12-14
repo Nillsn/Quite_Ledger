@@ -80,7 +80,7 @@ export function InteractiveLamp({
   muted = false,
   offHint = "Pull cord or tap lamp to sign in",
   onHint = "Switch light color",
-  onSubHint = "Pull again or tap dots",
+  onSubHint = "Pull off & on to cycle",
   className = "",
   embedded = false,
   lampSvgClassName = "max-w-[360px]",
@@ -950,7 +950,7 @@ export function InteractiveLamp({
               aria-checked={isOn}
               aria-label={
                 isOn
-                  ? "Lamp switch on. Pull cord or press Enter or Space to toggle off; pull again or tap top-right color dots to switch light color."
+                  ? "Lamp switch on. Pull cord or press Enter or Space to turn off; pull back on to switch light color."
                   : "Lamp switch off. Pull cord or press Enter or Space to turn lamp on."
               }
               onPointerDown={handleCordPointerDown}
@@ -972,7 +972,7 @@ export function InteractiveLamp({
             >
               <title>
                 {isOn
-                  ? "Switch light color — pull again or tap top-right color dots"
+                  ? "Turn off, then pull again to switch light color"
                   : "Pull cord or press Enter / Space to turn on lamp"}
               </title>
 

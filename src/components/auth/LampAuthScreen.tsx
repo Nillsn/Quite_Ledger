@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { FirebaseConfigNotice } from "@/components/FirebaseConfigNotice";
 import { InteractiveLamp } from "@/components/auth/InteractiveLamp";
 import { LampAuthCard, type AuthMode } from "@/components/auth/LampAuthCard";
-import { getLampTheme, LAMP_THEMES } from "@/components/auth/lampThemes";
-import { playLampSwitchSound } from "@/lib/lampSound";
+import { getLampTheme } from "@/components/auth/lampThemes";
 import { cn } from "@/lib/utils";
 
 export interface LampAuthScreenProps {
@@ -17,8 +16,8 @@ export interface LampAuthScreenProps {
 
 /**
  * Full-screen interactive desk-lamp authentication experience.
- * Pull the cord, tap the lamp shade, or pick a top-right color dot to illuminate
- * the studio and reveal the QuiteLedger sign-in / sign-up card.
+ * Pull the cord or tap the lamp shade to illuminate the studio, cycle light
+ * themes automatically, and reveal the QuiteLedger sign-in / sign-up card.
  */
 export function LampAuthScreen({
   initialMode = "signin",
@@ -31,17 +30,6 @@ export function LampAuthScreen({
   const [mode, setMode] = useState<AuthMode>(initialMode);
 
   const activeTheme = getLampTheme(themeIndex);
-
-  const handleSelectColor = useCallback(
-    (index: number) => {
-      setThemeIndex(index);
-      if (!isLampOn) {
-        setIsLampOn(true);
-        playLampSwitchSound(true, muted);
-      }
-    },
-    [isLampOn, muted]
-  );
 
   if (!isConfigured) {
     return <FirebaseConfigNotice />;
@@ -137,77 +125,24 @@ export function LampAuthScreen({
             </span>
           </div>
 
-          {/* Right Color Dots & Sound Mute Toggle */}
-          <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <div
-                role="radiogroup"
-                aria-label="Lamp light color"
-                className="flex items-center gap-0.5 rounded-full border border-white/10 bg-[#0b0f19]/80 p-1 shadow-lg backdrop-blur-md"
-              >
-                {LAMP_THEMES.map((t, index) => {
-                  const isSelected = index === themeIndex;
-                  const showGlow = isSelected && isLampOn;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      aria-label={`Switch light color to ${t.name}`}
-                      title={t.name}
-                      onClick={() => handleSelectColor(index)}
-                      className="flex h-7 w-7 items-center justify-center rounded-full transition-transform duration-150 hover:scale-110 active:scale-95 sm:h-8 sm:w-8"
-                    >
-                      <span
-                        className={cn(
-                          "h-3 w-3 rounded-full transition-all duration-300 sm:h-3.5 sm:w-3.5",
-                          isSelected
-                            ? "scale-110 ring-2 ring-white/90 ring-offset-2 ring-offset-[#0b0f19]"
-                            : "opacity-70 hover:opacity-100"
-                        )}
-                        style={{
-                          backgroundColor: t.primary,
-                          boxShadow: showGlow
-                            ? `0 0 10px rgba(${t.primaryRgb}, 0.9)`
-                            : "none",
-                        }}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setMuted((prev) => !prev)}
-                aria-pressed={muted}
-                aria-label={
-                  muted ? "Unmute lamp switch sound" : "Mute lamp switch sound"
-                }
-                title={muted ? "Unmute switch sound" : "Mute switch sound"}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#0b0f19]/80 text-slate-300 shadow-lg backdrop-blur-md transition-colors hover:border-white/20 hover:text-white active:scale-95 sm:h-10 sm:w-10"
-              >
-                {muted ? (
-                  <VolumeX className="h-4 w-4 text-slate-400" />
-                ) : (
-                  <Volume2 className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-
-            {/* Subtle top-right cue when lamp is ON */}
-            <p
-              aria-hidden={!isLampOn}
-              className={cn(
-                "pointer-events-none pr-1 text-[10px] font-medium tracking-wide text-slate-400 transition-all duration-500",
-                isLampOn
-                  ? "translate-y-0 opacity-85"
-                  : "-translate-y-1 opacity-0"
-              )}
+          {/* Right Sound Mute Toggle */}
+          <div className="pointer-events-auto flex items-center">
+            <button
+              type="button"
+              onClick={() => setMuted((prev) => !prev)}
+              aria-pressed={muted}
+              aria-label={
+                muted ? "Unmute lamp switch sound" : "Mute lamp switch sound"
+              }
+              title={muted ? "Unmute switch sound" : "Mute switch sound"}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#0b0f19]/80 text-slate-300 shadow-lg backdrop-blur-md transition-colors hover:border-white/20 hover:text-white active:scale-95 sm:h-10 sm:w-10"
             >
-              Switch light color
-            </p>
+              {muted ? (
+                <VolumeX className="h-4 w-4 text-slate-400" />
+              ) : (
+                <Volume2 className="h-4 w-4" />
+              )}
+            </button>
           </div>
         </div>
       </header>
